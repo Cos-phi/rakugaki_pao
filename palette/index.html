@@ -200,8 +200,6 @@
         const blackPenColorInput = document.getElementById('blackPenColor');
         const backgroundColorInput = document.getElementById('backgroundColor');
         const paletteColorsDiv = document.getElementById('paletteColors');
-        const addPaletteColorBtn = document.getElementById('addPaletteColor');
-        const changeableColorInput = document.getElementById('changeableColor');
         const applyRakugakiPaoBtn = document.getElementById('applyRakugakiPaoBtn');
         const copyPaletteUrlBtn = document.getElementById('copyPaletteUrlBtn');
         const paletteSetList = document.getElementById('paletteSetList');
@@ -460,105 +458,76 @@
         // 色リスト描画
         function renderPaletteColors() {
             paletteColorsDiv.innerHTML = '';
-            //paletteEditorContent.style.backgroundColor = backgroundColor;
-            paletteColors.forEach((color, idx) => {
+            const colors = [...paletteColors, changeableColor];
+            const last = colors.length - 1;
+
+            // 編集後の右端を変更可能色として、従来の保存形式に戻す。
+            function commitColors(mergeDuplicates = false) {
+                changeableColor = colors[colors.length - 1];
+                paletteColors = colors.slice(0, -1);
+                if (mergeDuplicates) mergePaletteColors();
+                updateAll();
+            }
+
+            function swapColors(a, b) {
+                [colors[a], colors[b]] = [colors[b], colors[a]];
+                commitColors();
+            }
+
+            colors.forEach((color, idx) => {
                 const item = document.createElement('div');
                 item.className = 'color-item';
                 const colorInput = document.createElement('input');
                 colorInput.type = 'color';
                 colorInput.value = color;
                 colorInput.className = 'palette-input';
-                colorInput.addEventListener('input', e => {
-                    paletteColors[idx] = e.target.value;
-                    //preveiw リアルタイム更新
-                    try { drawPreview(); } catch(e) { /* ignore if preview not ready */ };
-                });
-                colorInput.addEventListener('change', e => {
-                    paletteColors[idx] = e.target.value;
-                    updateAll();
-                });
-                // 並び替えボタン
-                const leftBtn = document.createElement('button');
-                leftBtn.textContent = '<';
-                leftBtn.className = 'color-edit-btn';
-                leftBtn.disabled = (idx === 0);
-                leftBtn.addEventListener('click', () => {
-                    if(idx > 0){
-                        [paletteColors[idx-1], paletteColors[idx]] = [paletteColors[idx], paletteColors[idx-1]];
-                        updateAll();
+                if (idx === last) colorInput.id = 'changeableColor';
+                colorInput.addEventListener('input', () => {
+                    if (idx === last) {
+                        changeableColor = colorInput.value;
+                    } else {
+                        paletteColors[idx] = colorInput.value;
+                        drawPreview();
                     }
                 });
-                const rightBtn = document.createElement('button');
-                rightBtn.textContent = '>';
-                rightBtn.className = 'color-edit-btn';
-                rightBtn.disabled = (idx === paletteColors.length-1);
-                rightBtn.addEventListener('click', () => {
-                    if(idx < paletteColors.length-1){
-                        [paletteColors[idx+1], paletteColors[idx]] = [paletteColors[idx], paletteColors[idx+1]];
-                        updateAll();
-                    }
-                });
-                const removeBtn = document.createElement('button');
-                removeBtn.className = 'color-edit-btn';
-                //const removeBtnIcon = document.createElement('img');
-                //removeBtnIcon.src = '../image/delete.svg';
-                //removeBtnIcon.alt = 'delete'; 
-                //removeBtnIcon.style.width = '16px';
-                removeBtn.textContent = '-';
-                //removeBtn.appendChild(removeBtnIcon);
-
-                removeBtn.style.marginTop = '2px';
-                removeBtn.addEventListener('click', () => {
-                    paletteColors.splice(idx, 1);
-                    updateAll();
+                colorInput.addEventListener('change', () => {
+                    colors[idx] = colorInput.value;
+                    commitColors(idx !== last);
                 });
                 item.appendChild(colorInput);
-                item.appendChild(leftBtn);
-                if (paletteColors.length > 1) item.appendChild(removeBtn);
+
+                function addControl(text, action, disabled = false) {
+                    const button = document.createElement('button');
+                    button.className = 'color-edit-btn';
+                    button.textContent = text;
+                    button.disabled = disabled;
+                    button.addEventListener('click', action);
+                    item.appendChild(button);
+                }
+                addControl('<', () => swapColors(idx, idx - 1), idx === 0);
+                // 固定色と変更可能色を最低1色ずつ残す。
+                if (colors.length > 2) {
+                    addControl('-', () => {
+                        colors.splice(idx, 1);
+                        commitColors();
+                    });
+                }
+                addControl('>', () => swapColors(idx, idx + 1), idx === last);
                 paletteColorsDiv.appendChild(item);
-                item.appendChild(rightBtn);
-                
             });
 
-            const addPaletteColorBtn = document.createElement('button');
-            addPaletteColorBtn.textContent = '+';
-            addPaletteColorBtn.className = 'add-color-btn';
-            addPaletteColorBtn.addEventListener('click', () => {
-                if (paletteColors.length < 7) {
+            if (paletteColors.length < 7) {
+                const addButton = document.createElement('button');
+                addButton.textContent = '+';
+                addButton.className = 'add-color-btn';
+                addButton.addEventListener('click', () => {
                     const used = new Set(paletteColors);
                     const candidate = defaultColors.find(c => !used.has(c));
                     paletteColors.push(candidate || '#FFFFFF');
                     updateAll();
-                }
-            });
-            paletteColorsDiv.appendChild(addPaletteColorBtn);
-
-            // 追加ボタン制御
-            if(paletteColors.length >= 7){
-                addPaletteColorBtn.style.display = 'none';
-            } else {
-                addPaletteColorBtn.style.display = 'inline-block';
+                });
+                paletteColorsDiv.insertBefore(addButton, paletteColorsDiv.lastElementChild);
             }
-
-
-            // 変更可能色ボタン
-            const changeableColorItem = document.createElement('div');
-            changeableColorItem.className = 'color-item';
-            const colorInput = document.createElement('input');
-            colorInput.type = 'color';
-            colorInput.value = changeableColor;
-            colorInput.className = 'palette-input';
-            colorInput.id = 'changeableColor';
-            colorInput.addEventListener('input', e => {
-                changeableColor = e.target.value;
-            }); 
-            colorInput.addEventListener('change', e => {
-                changeableColor = e.target.value;
-                updateAll();
-            });
-            changeableColorItem.appendChild(colorInput);
-            paletteColorsDiv.appendChild(changeableColorItem)
-
         }
 
         // パレット色重複除去（後ろを消す）
@@ -573,7 +542,6 @@
 
         // 出力更新
         function updateAll() {
-            mergePaletteColors();
             renderPaletteColors();
             paletteStr = `${blackPenColor},${backgroundColor}|${paletteColors.join(',')}|${changeableColor}`;
             updatePaletteUrlPreview();
