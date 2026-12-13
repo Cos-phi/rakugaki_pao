@@ -20,7 +20,20 @@
         .output-row { margin-top: 24px; display: flex; text-align:center}
         .output-box { width: 100%; font-size: 14px; }
         .palette-set-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; margin: 8px; width: 128px;}
-        .palette-set-item-buttons { display: flex; gap: 4px; margin-top: 4px; }
+        .palette-set-item-buttons { display: flex; justify-content: center; width: 100%; margin-top: 4px; }
+        .palette-set-item-buttons button {
+            display: grid;
+            place-items: center;
+            width: 32px;
+            height: 32px;
+            padding: 0;
+            border: none;
+            background: transparent;
+            color: #36364A;
+            font-size: 18px;
+        }
+        .palette-set-item-buttons button:enabled:hover { background: #E0E0E0; }
+        .palette-set-item-buttons button:disabled { cursor: default; opacity: 0.3; }
         .palette-preview-div {
             width: 128px;
             height: 128px;
@@ -230,9 +243,14 @@
         // パレットセットリスト取得
         function getPaletteSetList() {
             let list = JSON.parse(window.localStorage.getItem(paletteSetStorageKey) || '[]');
-            if(list.length === 0) {
-                list = [...defaultPaletteSets];
-                window.localStorage.setItem(paletteSetStorageKey, JSON.stringify(list));
+            // 先頭は固定。ほかのパレットがなくなったらプリセットを復元する。
+            if (list.length <= 1) {
+                list = defaultPaletteSets.map(encoded => ({ encoded, locked: true }));
+                setPaletteSetList(list);
+            } else if (typeof list[0] === 'string') {
+                // 旧形式の文字列配列から、従来の削除可否を引き継ぐ。
+                list = list.map((encoded, idx) => ({ encoded, locked: idx < defaultPaletteSets.length }));
+                setPaletteSetList(list);
             }
             return list;
         }
@@ -243,14 +261,32 @@
         // パレットセット追加
         function addPaletteSet(str) {
             let list = getPaletteSetList();
-            list.push(encodePalette(str));
+            list.push({ encoded: encodePalette(str), locked: false });
             setPaletteSetList(list);
             renderPaletteSetList();
         }
         // パレットセット削除
         function deletePaletteSet(idx) {
             let list = getPaletteSetList();
+            if (idx === 0 || !list[idx] || list[idx].locked) return;
             list.splice(idx,1);
+            setPaletteSetList(list);
+            renderPaletteSetList();
+        }
+
+        function togglePaletteLock(idx) {
+            const list = getPaletteSetList();
+            if (idx === 0 || !list[idx]) return;
+            list[idx].locked = !list[idx].locked;
+            setPaletteSetList(list);
+            renderPaletteSetList();
+        }
+
+        function movePaletteSet(idx, direction) {
+            const list = getPaletteSetList();
+            const next = idx + direction;
+            if (idx <= 0 || next <= 0 || !list[idx] || !list[next]) return;
+            [list[idx], list[next]] = [list[next], list[idx]];
             setPaletteSetList(list);
             renderPaletteSetList();
         }
@@ -261,32 +297,47 @@
             paletteSetList.innerHTML = '';
             paletteSetList.style.display = 'flex';
             paletteSetList.style.flexWrap = 'wrap';
-            list.forEach((encodedPaletteStr, idx) => {
+            list.forEach(({ encoded, locked }, idx) => {
                 const div = document.createElement('div');
                 div.className = 'palette-set-item';
 
-                const deleteBtn = document.createElement('button');
-                deleteBtn.className = 'palette-set-item-delete-btn';
-                deleteBtn.style.border = 'none';
-                deleteBtn.addEventListener('click', () => deletePaletteSet(idx));
-                const deleteBtnIcon = document.createElement('img');
-                deleteBtnIcon.src = '../image/delete.svg';
-                deleteBtnIcon.alt = 'delete'; 
-                deleteBtnIcon.style.width = '24px';
-                if (idx < 4) {
-                    deleteBtn.disabled = true; // 最初のセットは削除不可
-                    deleteBtnIcon.style.opacity = '0.3';
-                }
-                deleteBtn.appendChild(deleteBtnIcon);
-
                 // 色プレビュー
                 const previewDiv = document.createElement('img');
-                previewDiv.src = getPaletteImageUrl(encodedPaletteStr);
+                previewDiv.src = getPaletteImageUrl(encoded);
                 previewDiv.className = 'palette-preview-div';
-                previewDiv.addEventListener('click', () => applyPaletteSet(encodedPaletteStr));
+                previewDiv.addEventListener('click', () => applyPaletteSet(encoded));
 
                 div.appendChild(previewDiv);
-                div.appendChild(deleteBtn);
+                const controls = document.createElement('div');
+                controls.className = 'palette-set-item-buttons';
+                function addButton(content, label, action, disabled = false) {
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.append(content);
+                    button.title = label;
+                    button.setAttribute('aria-label', label);
+                    button.disabled = disabled;
+                    button.addEventListener('click', action);
+                    controls.appendChild(button);
+                }
+
+                const lockIcon = document.createElement('img');
+                lockIcon.src = idx === 0 || locked ? '../image/lock.svg' : '../image/unlock.svg';
+                lockIcon.alt = '';
+                lockIcon.width = 24;
+                if (idx === 0) {
+                    addButton(lockIcon, 'デフォルトパレット（固定）', null, true);
+                } else {
+                    const trash = document.createElement('img');
+                    trash.src = '../image/delete.svg';
+                    trash.alt = '';
+                    trash.width = 24;
+                    addButton('＜', '左に移動', () => movePaletteSet(idx, -1), idx === 1);
+                    addButton(trash, '削除', () => deletePaletteSet(idx), locked);
+                    addButton(lockIcon, locked ? 'ロック解除' : '削除をロック', () => togglePaletteLock(idx));
+                    addButton('＞', '右に移動', () => movePaletteSet(idx, 1), idx === list.length - 1);
+                }
+                div.appendChild(controls);
                 paletteSetList.appendChild(div);
             });
             const addToListBtn = document.createElement('div');
