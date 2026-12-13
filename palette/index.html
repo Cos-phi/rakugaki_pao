@@ -254,17 +254,7 @@
             setPaletteSetList(list);
             renderPaletteSetList();
         }
-        // パレットセット反映
-        function applyPaletteSet(str) {
-            let [mainPart, palettePart, changeablePart] = str.split('|');
-            let [bpc, bgc] = (mainPart || '').split(',');
-            if(bpc) blackPenColor = bpc;
-            if(bgc) backgroundColor = bgc;
-            paletteColors = palettePart ? palettePart.split(',') : [...defaultColors];
-            changeableColor = changeablePart || defaultChangeableColor;
-            syncInputs();
-            updateAll();
-        }
+
         // パレットセットリスト描画
         function renderPaletteSetList() {
             let list = getPaletteSetList();
