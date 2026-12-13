@@ -59,7 +59,7 @@
             border: 0px solid #505050;
             box-sizing:border-box;
         }
-        #palette-url-preview {
+        #palette-url-preview, #randomUrl {
             margin-left: 32px;
             margin-right: 2px;
             height: 24px;
@@ -83,7 +83,7 @@
             background: transparent;
             image-rendering: pixelated;
         }
-        #copyPaletteUrlBtn {
+        #copyPaletteUrlBtn, #copyRandomUrl {
             height: 32px;
             width: 32px;
             padding: 1px;
@@ -91,10 +91,10 @@
             background: none;
             cursor: pointer;
         }
-        #copyPaletteUrlBtn:hover{
+        #copyPaletteUrlBtn:hover {
             background-color: #E0E0E0;
         }
-        #copyPaletteUrlBtn:active{
+        #copyPaletteUrlBtn:active, #copyRandomUrl:active {
             padding: 5px;
         }
         #add-palette-set-btn {
@@ -107,7 +107,58 @@
             margin-top: 8px;
             width: 128x;
         }
-        #palettePattern, #randomPaletteBtn {
+        #randomSettings {
+            margin: 0;
+            border: none;
+            color: #DDD9E8;
+            overflow-y: auto;
+        }
+        #randomSettings::backdrop { background: rgba(0,0,0,.5); }
+        #randomSettingsBtn {
+            display: grid;
+            place-items: center;
+            width: 36px;
+            height: 42px;
+            margin-left: 4px;
+            padding: 0;
+            background: transparent;
+            border: 0;
+            opacity: .72;
+        }
+        #randomSettingsBtn:hover, #randomSettingsBtn:focus-visible { opacity: 1; }
+        #randomUrl {
+            margin-left: auto;
+            margin-right: 0;
+            width: 246px;
+            height: 26px;
+            background: #292938;
+            color: #DDD9E8;
+            border-color: transparent;
+            border-radius: 4px 0 0 4px;
+        }
+        #copyRandomUrl {
+            background: #292938;
+            border-radius: 0 4px 4px 0;
+        }
+        #copyRandomUrl:hover { background: #39394D; }
+        #randomSettings h2 { font-size: 18px; margin: 16px 0; }
+        #randomSettings label { display: block; margin-bottom: 6px; }
+        #randomSettings select {
+            width: 100%;
+            height: 42px;
+            padding: 0 10px;
+            background: #292938;
+            color: #DDD9E8;
+            border: none;
+            border-radius: 4px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        #patternHelp, #copyStatus { font-size: 14px; line-height: 1.5; color: #BDBDD9; }
+        #patternHelp { margin: 8px 0 16px; min-height: 3em; }
+        #randomSettings .select-container { margin-top: 20px; align-items: center; gap: 8px; }
+        #generateRandom { width: 172px; flex-shrink: 0; }
+        #randomPaletteBtn {
             height: 42px;
             padding: 0 20px;
             background: transparent;
@@ -116,7 +167,6 @@
             border-radius: 4px;
             font-size: 16px;
         }
-        #palettePattern { width: 148px; padding: 0 8px; margin-right: 8px; }
         #randomPaletteBtn { padding: 0 10px; }
         #randomPaletteBtn:hover { background: #E0E0E0; }
         #applyRakugakiPaoBtn {
@@ -170,14 +220,10 @@
 
 
             <div class="output-row">
-                <select id="palettePattern" aria-label="配色パターン">
-                    <option value="default">デフォルト</option>
-                    <option value="pale">ペールカラー</option>
-                    <option value="similar">同系色</option>
-                    <option value="accent">アクセントカラー</option>
-                    <option value="pairs">明暗ペア</option>
-                </select>
-                <button type="button" id="randomPaletteBtn">🎲 Randomize colors</button>
+                <button type="button" id="randomPaletteBtn">Randomize colors</button>
+                <button type="button" id="randomSettingsBtn" aria-haspopup="dialog" aria-controls="randomSettings">
+                    <img src="../image/setting.svg" width="21" height="21" alt="">
+                </button>
                 <button id="applyRakugakiPaoBtn">▶ Start with this palette</button>
             </div>
 
@@ -188,7 +234,27 @@
                 <div id="paletteSetList"></div>
             </div>
         </div>
-    </div>
+    </app>
+
+    <dialog id="randomSettings" class="modal-content" aria-labelledby="settingsTitle">
+        <div class="dialog-title-container">
+            <button type="button" id="closeSettings" class="close-dialog-button">×</button>
+            <input id="randomUrl" type="text" readonly>
+            <button type="button" id="copyRandomUrl">
+                <img src="../image/copytoclipboard_gray.svg" alt="" style="height:70%;width:70%">
+            </button>
+        </div>
+        <h2 id="settingsTitle"></h2>
+        <label for="palettePattern" id="patternLabel"></label>
+        <select id="palettePattern" aria-describedby="patternHelp"></select>
+        <p id="patternHelp" aria-live="polite"></p>
+        <label for="randomCount" id="countLabel"></label>
+        <select id="randomCount"></select>
+        <div class="select-container">
+            <span id="copyStatus" role="status"></span>
+            <button type="button" id="generateRandom" class="submit-button"></button>
+        </div>
+    </dialog>
 
     <script>
         // 初期値
@@ -223,6 +289,44 @@
         const applyRakugakiPaoBtn = document.getElementById('applyRakugakiPaoBtn');
         const randomPaletteBtn = document.getElementById('randomPaletteBtn');
         const palettePattern = document.getElementById('palettePattern');
+        const randomSettings = document.getElementById('randomSettings');
+        const randomSettingsBtn = document.getElementById('randomSettingsBtn');
+        const randomCount = document.getElementById('randomCount');
+        const randomUrl = document.getElementById('randomUrl');
+        const copyRandomUrl = document.getElementById('copyRandomUrl');
+        const copyStatus = document.getElementById('copyStatus');
+        const generateRandom = document.getElementById('generateRandom');
+        const closeSettings = document.getElementById('closeSettings');
+        const settingsKey = 'randomPaletteSettings';
+        const isJapanese = (navigator.languages?.[0] || navigator.language || '').toLowerCase().startsWith('ja');
+        const localize = (ja, en) => isJapanese ? ja : en;
+        const patterns = {
+            free: {
+                name: localize('完全ランダム', 'Free Random'),
+                help: localize('色相・彩度・明度を限定せず、さまざまな色を生成します。',
+                    'Generates a mix of colors without restricting hue, chroma or lightness.')
+            },
+            palecolor: {
+                name: localize('ペールカラー', 'Pale Colors'),
+                help: localize('明るくやわらかな、淡い色を中心に生成します。',
+                    'Creates a palette of soft, light colors.')
+            },
+            similar: {
+                name: localize('同系色', 'Analogous Colors'),
+                help: localize('色相の近い色を集めて、統一感のある配色を生成します。',
+                    'Combines similar hues for a harmonious palette.')
+            },
+            accent: {
+                name: localize('アクセントカラー', 'Accent Color'),
+                help: localize('同系色を中心に、左端の1色だけを反対色にします。',
+                    'Places a contrasting accent on the left and groups similar hues to its right.')
+            },
+            pair: {
+                name: localize('明暗ペア', 'Light & Dark Pairs'),
+                help: localize('近い色相の明色と暗色をペアで並べます。奇数のときは右端が単独色になります。',
+                    'Pairs light and dark shades of similar hues. An odd last color stands alone.')
+            }
+        };
         const copyPaletteUrlBtn = document.getElementById('copyPaletteUrlBtn');
         const paletteSetList = document.getElementById('paletteSetList');
         const paletteSetListContainer = document.getElementById('paletteSetListContainer');
@@ -249,16 +353,28 @@
         
         // ロケールに応じたラベル設定
         function setLocaleLabels(){
-            const lang = (navigator.languages && navigator.languages.length) ? navigator.languages[0] : navigator.language || '';
-            const isJapanese = typeof lang === 'string' && lang.toLowerCase().startsWith('ja');
+            document.documentElement.lang = isJapanese ? 'ja' : 'en';
             applyRakugakiPaoBtn.textContent = isJapanese ? '▶ このパレットではじめる' : '▶ Start with this palette';
-            randomPaletteBtn.textContent = isJapanese ? '🎲 ランダム配色' : '🎲 Randomize colors';
-            if (!isJapanese) {
-                palettePattern.setAttribute('aria-label', 'Color pattern');
-                const labels = ['Default', 'Pale', 'Analogous', 'Accent color', 'Light/dark pairs'];
-                Array.from(palettePattern.options).forEach((option, i) => option.textContent = labels[i]);
+            randomPaletteBtn.textContent = localize('ランダム配色', 'Randomize colors');
+            const title = localize('ランダム配色の設定', 'Random palette settings');
+            document.getElementById('settingsTitle').textContent = title;
+            randomSettingsBtn.setAttribute('aria-label', title);
+            closeSettings.setAttribute('aria-label', localize('閉じる', 'Close'));
+            randomUrl.setAttribute('aria-label', localize('ランダム配色URL', 'Random palette URL'));
+            copyRandomUrl.title = localize('ランダム配色URLをコピー', 'Copy random palette URL');
+            copyRandomUrl.setAttribute('aria-label', copyRandomUrl.title);
+            generateRandom.textContent = randomPaletteBtn.textContent;
+            document.getElementById('patternLabel').textContent = localize('配色パターン', 'Color pattern');
+            document.getElementById('countLabel').textContent = localize('色数', 'Number of colors');
+            for (const [key, pattern] of Object.entries(patterns)) {
+                palettePattern.add(new Option(pattern.name, key));
             }
-            randomPaletteBtn.dataset.error = isJapanese ? '配色を生成できませんでした。もう一度お試しください。' : 'Could not generate colors. Please try again.';
+            randomCount.add(new Option(localize('現在の色数', 'Keep current count'), ''));
+            randomCount.add(new Option(localize('ランダム（2～8色）', 'Random (2–8 colors)'), '0'));
+            for (let i = 2; i <= paletteConfig.maxColors; i++) {
+                randomCount.add(new Option(localize(i + '色', i + ' colors'), String(i)));
+            }
+            randomPaletteBtn.dataset.error = isJapanese ? '配色を生成できませんでした。もう一度お試しくださいませ。' : 'Could not generate colors. Please try again.';
         }
 
         const paletteConfig = {
@@ -277,11 +393,59 @@
             pairMinLightness: 0.40
         };
 
-        loadPaletteFromUrl();
-        syncInputs();
-        setLocaleLabels();
-        updateAll();
-        renderPaletteSetList();
+        // URLとlocalStorageで同じ形式を使用。末尾なしは現在の色数、0は毎回抽選。
+        function parseRandomSettings(value) {
+            const match = /^([a-z]+)([02-8]?)$/.exec(value || '');
+            if (!match || !Object.hasOwn(patterns, match[1])) return null;
+            return { pattern: match[1], count: match[2] };
+        }
+
+        function updateRandomSettings() {
+            const pattern = palettePattern.value;
+            const code = pattern + randomCount.value;
+            localStorage.setItem(settingsKey, code);
+            document.getElementById('patternHelp').textContent = patterns[pattern].help;
+            randomSettingsBtn.title = patterns[pattern].name + ' / ' + randomCount.selectedOptions[0].text;
+            randomUrl.value = new URL('./?random=' + code, location.href).href;
+            randomUrl.scrollLeft = randomUrl.scrollWidth;
+            copyStatus.textContent = '';
+        }
+
+        function initializeRandomSettings() {
+            const params = new URLSearchParams(location.search);
+            const requested = parseRandomSettings(params.get('random'));
+            const settings = requested || parseRandomSettings(localStorage.getItem(settingsKey));
+            if (settings) {
+                palettePattern.value = settings.pattern;
+                randomCount.value = settings.count;
+            }
+            updateRandomSettings();
+            if (requested) randomizePalette();
+        }
+
+        palettePattern.addEventListener('change', updateRandomSettings);
+        randomCount.addEventListener('change', updateRandomSettings);
+        randomSettingsBtn.addEventListener('click', () => {
+            randomSettings.showModal();
+            randomUrl.scrollLeft = randomUrl.scrollWidth;
+            copyStatus.textContent = '';
+        });
+        closeSettings.addEventListener('click', () => randomSettings.close());
+        randomSettings.addEventListener('click', event => {
+            if (event.target !== randomSettings) return;
+            const rect = randomSettings.getBoundingClientRect();
+            if (event.clientX < rect.left || event.clientX > rect.right ||
+                event.clientY < rect.top || event.clientY > rect.bottom) randomSettings.close();
+        });
+        copyRandomUrl.addEventListener('click', async () => {
+            try {
+                await navigator.clipboard.writeText(randomUrl.value);
+                copyStatus.textContent = localize('コピーしました', 'URL copied');
+            } catch {
+                randomUrl.select();
+                copyStatus.textContent = localize('URLを手動でコピーしてください', 'Please copy the selected URL manually.');
+            }
+        });
 
         // パレットセットリスト取得
         function getPaletteSetList() {
@@ -479,10 +643,6 @@
         }
         
 
-        // --- テスト ---
-        const encoded = encodePalette(paletteStr);
-        console.log("Encoded:", encoded); 
-        
         // URL引数paletteがあれば最優先で読み込む（要素取得後に実行）
         function loadPaletteFromUrl() {
             const params = new URLSearchParams(window.location.search);
@@ -526,8 +686,8 @@
         }
 
         function matchesPattern(pattern, lab, baseHue, partner) {
-            if (pattern === 'default') return true;
-            if (pattern === 'pale') {
+            if (pattern === 'free') return true;
+            if (pattern === 'palecolor') {
                 const [minL, maxL] = paletteConfig.paleLightness;
                 const [minC, maxC] = paletteConfig.paleChroma;
                 const chroma = Math.hypot(lab[1], lab[2]);
@@ -535,7 +695,7 @@
             }
             const hue = hueOf(lab);
             if (hue === null) return false;
-            if (pattern === 'pairs') {
+            if (pattern === 'pair') {
                 if (lab[0] < paletteConfig.pairMinLightness) return false;
                 if (!partner) return true;
                 if (Math.abs(lab[0] - partner[0]) < paletteConfig.pairLightnessGap) return false;
@@ -577,7 +737,7 @@
 
         function generateRandomPalette(count, pen, background, existing = []) {
             // 明暗の相手が見つからない場合、全体生成時だけ基準色から選び直す。
-            const attempts = palettePattern.value === 'pairs' && !existing.length ? 3 : 1;
+            const attempts = palettePattern.value === 'pair' && !existing.length ? 3 : 1;
             for (let i = 0; i < attempts; i++) {
                 const colors = tryGeneratePalette(count, pen, background, existing);
                 if (colors) return colors;
@@ -595,7 +755,7 @@
             for (let i = 0; i < newCount; i++) {
                 // 「＋」では変更可能色の直前に挿入するため、その位置のペア相手を参照する。
                 const position = existing.length ? existing.length - 1 : chosen.length;
-                const partner = pattern === 'pairs' ? chosen[position % 2 ? position - 1 : position] : null;
+                const partner = pattern === 'pair' ? chosen[position % 2 ? position - 1 : position] : null;
                 let threshold = config.minColorDistance;
                 let best = null;
                 let bestDistance = 0;
@@ -622,7 +782,7 @@
                 // 試行上限では、背景・ペンの条件を満たす最良候補を使う。
                 if (!best) return null;
                 chosen.push(best);
-                if (pattern === 'pairs' && !existing.length && chosen.length % 2 === 0) {
+                if (pattern === 'pair' && !existing.length && chosen.length % 2 === 0) {
                     const last = chosen.length - 1;
                     if (chosen[last - 1].lab[0] < best.lab[0]) {
                         [chosen[last - 1], chosen[last]] = [best, chosen[last - 1]];
@@ -633,8 +793,11 @@
             return chosen.slice(existing.length).map(color => color.hex);
         }
 
-        randomPaletteBtn.addEventListener('click', () => {
-            const colors = generateRandomPalette(paletteColors.length + 1, blackPenColor, backgroundColor);
+        function randomizePalette() {
+            const count = randomCount.value === '' ? paletteColors.length + 1
+                : randomCount.value === '0' ? 2 + Math.floor(Math.random() * (paletteConfig.maxColors - 1))
+                : Number(randomCount.value);
+            const colors = generateRandomPalette(count, blackPenColor, backgroundColor);
             if (!colors) {
                 alert(randomPaletteBtn.dataset.error);
                 return;
@@ -642,6 +805,12 @@
             changeableColor = colors.pop();
             paletteColors = colors;
             updateAll();
+            return true;
+        }
+
+        randomPaletteBtn.addEventListener('click', randomizePalette);
+        generateRandom.addEventListener('click', () => {
+            if (randomizePalette()) randomSettings.close();
         });
 
         // 色リスト描画
@@ -834,7 +1003,10 @@
             }
         }
 
-        // Start loading preview images
+        setLocaleLabels();
+        loadPaletteFromUrl();
+        initializeRandomSettings();
+        renderPaletteSetList();
         loadPreviewImages();
 
 
