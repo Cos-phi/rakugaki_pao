@@ -107,6 +107,16 @@
             margin-top: 8px;
             width: 128x;
         }
+        #randomPaletteBtn {
+            height: 42px;
+            padding: 0 20px;
+            background: transparent;
+            color: #36364A;
+            border: 1px solid currentColor;
+            border-radius: 4px;
+            font-size: 16px;
+        }
+        #randomPaletteBtn:hover { background: #E0E0E0; }
         #applyRakugakiPaoBtn {
             padding: 0px;
             width: 320px;
@@ -158,6 +168,7 @@
 
 
             <div class="output-row">
+                <button type="button" id="randomPaletteBtn">🎲 Randomize colors</button>
                 <button id="applyRakugakiPaoBtn">▶ Start with this palette</button>
             </div>
 
@@ -201,6 +212,7 @@
         const backgroundColorInput = document.getElementById('backgroundColor');
         const paletteColorsDiv = document.getElementById('paletteColors');
         const applyRakugakiPaoBtn = document.getElementById('applyRakugakiPaoBtn');
+        const randomPaletteBtn = document.getElementById('randomPaletteBtn');
         const copyPaletteUrlBtn = document.getElementById('copyPaletteUrlBtn');
         const paletteSetList = document.getElementById('paletteSetList');
         const paletteSetListContainer = document.getElementById('paletteSetListContainer');
@@ -230,7 +242,19 @@
             const lang = (navigator.languages && navigator.languages.length) ? navigator.languages[0] : navigator.language || '';
             const isJapanese = typeof lang === 'string' && lang.toLowerCase().startsWith('ja');
             applyRakugakiPaoBtn.textContent = isJapanese ? '▶ このパレットではじめる' : '▶ Start with this palette';
+            randomPaletteBtn.textContent = isJapanese ? '🎲 ランダム配色' : '🎲 Randomize colors';
+            randomPaletteBtn.dataset.error = isJapanese ? '配色を生成できませんでした。もう一度お試しください。' : 'Could not generate colors. Please try again.';
         }
+
+        const paletteConfig = {
+            minBaseDistance: 0.20,
+            minColorDistance: 0.15,
+            distanceFloor: 0.08,
+            relaxInterval: 100,
+            relaxFactor: 1.1,
+            maxAttempts: 1000,
+            maxColors: 8
+        };
 
         loadPaletteFromUrl();
         syncInputs();
@@ -455,6 +479,69 @@
             updateAll();
         }
 
+        // #RRGGBB → 線形sRGB → OKLab（Lは0～1）
+        function hexToOklab(hex) {
+            const [r, g, b] = [1, 3, 5].map(offset => {
+                const v = parseInt(hex.slice(offset, offset + 2), 16) / 255;
+                return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+            });
+            const l = Math.cbrt(0.4122214708*r + 0.5363325363*g + 0.0514459929*b);
+            const m = Math.cbrt(0.2119034982*r + 0.6806995451*g + 0.1073969566*b);
+            const s = Math.cbrt(0.0883024619*r + 0.2817188376*g + 0.6299787005*b);
+            return [
+                0.2104542553*l + 0.7936177850*m - 0.0040720468*s,
+                1.9779984951*l - 2.4285922050*m + 0.4505937099*s,
+                0.0259040371*l + 0.7827717662*m - 0.8086757660*s
+            ];
+        }
+
+        function colorDistance(a, b) {
+            return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+        }
+
+        function generateRandomPalette(count, pen, background, existing = []) {
+            const config = paletteConfig;
+            const bases = [pen, background].map(hexToOklab);
+            const chosen = existing.map(hex => ({ hex, lab: hexToOklab(hex) }));
+            const newCount = Math.min(count, config.maxColors - existing.length);
+            for (let i = 0; i < newCount; i++) {
+                let threshold = config.minColorDistance;
+                let best = null;
+                let bestDistance = 0;
+                for (let attempt = 0; attempt < config.maxAttempts; attempt++) {
+                    if (attempt > 0 && attempt % config.relaxInterval === 0) {
+                        threshold = Math.max(config.distanceFloor, threshold / config.relaxFactor);
+                    }
+                    const hex = '#' + Math.floor(Math.random() * 0x1000000).toString(16).padStart(6, '0').toUpperCase();
+                    const lab = hexToOklab(hex);
+                    if (bases.some(base => colorDistance(base, lab) < config.minBaseDistance)) continue;
+
+                    // 1色目は比較対象がなく、最小距離は Infinity。
+                    const distance = Math.min(...chosen.map(color => colorDistance(color.lab, lab)));
+                    if (distance > bestDistance) {
+                        best = { hex, lab };
+                        bestDistance = distance;
+                    }
+                    if (bestDistance >= threshold) break;
+                }
+                // 試行上限では、背景・ペンの条件を満たす最良候補を使う。
+                if (!best) return null;
+                chosen.push(best);
+            }
+            return chosen.slice(existing.length).map(color => color.hex);
+        }
+
+        randomPaletteBtn.addEventListener('click', () => {
+            const colors = generateRandomPalette(paletteColors.length + 1, blackPenColor, backgroundColor);
+            if (!colors) {
+                alert(randomPaletteBtn.dataset.error);
+                return;
+            }
+            changeableColor = colors.pop();
+            paletteColors = colors;
+            updateAll();
+        });
+
         // 色リスト描画
         function renderPaletteColors() {
             paletteColorsDiv.innerHTML = '';
@@ -516,14 +603,18 @@
                 paletteColorsDiv.appendChild(item);
             });
 
-            if (paletteColors.length < 7) {
+            if (paletteColors.length + 1 < paletteConfig.maxColors) {
                 const addButton = document.createElement('button');
                 addButton.textContent = '+';
                 addButton.className = 'add-color-btn';
                 addButton.addEventListener('click', () => {
-                    const used = new Set(paletteColors);
-                    const candidate = defaultColors.find(c => !used.has(c));
-                    paletteColors.push(candidate || '#FFFFFF');
+                    const existing = [...paletteColors, changeableColor];
+                    const colors = generateRandomPalette(1, blackPenColor, backgroundColor, existing);
+                    if (!colors) {
+                        alert(randomPaletteBtn.dataset.error);
+                        return;
+                    }
+                    paletteColors.push(...colors);
                     updateAll();
                 });
                 paletteColorsDiv.insertBefore(addButton, paletteColorsDiv.lastElementChild);
