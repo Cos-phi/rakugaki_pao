@@ -174,7 +174,8 @@
                     <option value="default">デフォルト</option>
                     <option value="pale">ペールカラー</option>
                     <option value="similar">同系色</option>
-                    <option value="opposite">同系色２</option>
+                    <option value="accent">アクセントカラー</option>
+                    <option value="pairs">明暗ペア</option>
                 </select>
                 <button type="button" id="randomPaletteBtn">🎲 Randomize colors</button>
                 <button id="applyRakugakiPaoBtn">▶ Start with this palette</button>
@@ -254,7 +255,7 @@
             randomPaletteBtn.textContent = isJapanese ? '🎲 ランダム配色' : '🎲 Randomize colors';
             if (!isJapanese) {
                 palettePattern.setAttribute('aria-label', 'Color pattern');
-                const labels = ['Default', 'Pale', 'Analogous', 'Analogous 2'];
+                const labels = ['Default', 'Pale', 'Analogous', 'Accent color', 'Light/dark pairs'];
                 Array.from(palettePattern.options).forEach((option, i) => option.textContent = labels[i]);
             }
             randomPaletteBtn.dataset.error = isJapanese ? '配色を生成できませんでした。もう一度お試しください。' : 'Could not generate colors. Please try again.';
@@ -270,7 +271,10 @@
             maxColors: 8,
             paleLightness: [0.70, 0.95],
             paleChroma: [0.055, 0.115],
-            hueTolerance: 30
+            hueTolerance: 30,
+            pairHueTolerance: 15,
+            pairLightnessGap: 0.12,
+            pairMinLightness: 0.40
         };
 
         loadPaletteFromUrl();
@@ -521,7 +525,7 @@
             return Math.hypot(a, b) < 0.02 ? null : Math.atan2(b, a) * 180 / Math.PI;
         }
 
-        function matchesPattern(pattern, lab, baseHue) {
+        function matchesPattern(pattern, lab, baseHue, partner) {
             if (pattern === 'default') return true;
             if (pattern === 'pale') {
                 const [minL, maxL] = paletteConfig.paleLightness;
@@ -531,14 +535,57 @@
             }
             const hue = hueOf(lab);
             if (hue === null) return false;
+            if (pattern === 'pairs') {
+                if (lab[0] < paletteConfig.pairMinLightness) return false;
+                if (!partner) return true;
+                if (Math.abs(lab[0] - partner[0]) < paletteConfig.pairLightnessGap) return false;
+                const partnerHue = hueOf(partner);
+                if (partnerHue === null) return true;
+                const diff = Math.abs(hue - partnerHue);
+                return Math.min(diff, 360 - diff) <= paletteConfig.pairHueTolerance;
+            }
             if (baseHue === undefined) return true;
             const diff = Math.abs(hue - baseHue);
             const distance = Math.min(diff, 360 - diff);
-            return distance <= paletteConfig.hueTolerance ||
-                (pattern === 'opposite' && 180 - distance <= paletteConfig.hueTolerance);
+            // 左端を差し色とし、残りはその反対色の周辺に集める。
+            return (pattern === 'accent' ? 180 - distance : distance) <= paletteConfig.hueTolerance;
+        }
+
+        // ペアの色相付近で明度とクロマを選び、OKLabからsRGBに戻す。
+        function shadeCandidate(partner) {
+            const hue = hueOf(partner) ?? Math.random() * 360;
+            const angle = (hue + (Math.random() * 2 - 1) * paletteConfig.pairHueTolerance) * Math.PI / 180;
+            const chroma = 0.025 + Math.random() * 0.25;
+            const a = chroma * Math.cos(angle);
+            const b = chroma * Math.sin(angle);
+            const minL = paletteConfig.pairMinLightness;
+            const lightness = minL + Math.random() * (1 - minL);
+            const l = (lightness + 0.3963377774*a + 0.2158037573*b) ** 3;
+            const m = (lightness - 0.1055613458*a - 0.0638541728*b) ** 3;
+            const s = (lightness - 0.0894841775*a - 1.2914855480*b) ** 3;
+            const rgb = [
+                4.0767416621*l - 3.3077115913*m + 0.2309699292*s,
+                -1.2684380046*l + 2.6097574011*m - 0.3413193965*s,
+                -0.0041960863*l - 0.7034186147*m + 1.7076147010*s
+            ];
+            if (rgb.some(v => v < 0 || v > 1)) return null;
+            return '#' + rgb.map(v => {
+                const value = v <= 0.0031308 ? 12.92*v : 1.055*v ** (1/2.4) - 0.055;
+                return Math.round(value * 255).toString(16).padStart(2, '0');
+            }).join('').toUpperCase();
         }
 
         function generateRandomPalette(count, pen, background, existing = []) {
+            // 明暗の相手が見つからない場合、全体生成時だけ基準色から選び直す。
+            const attempts = palettePattern.value === 'pairs' && !existing.length ? 3 : 1;
+            for (let i = 0; i < attempts; i++) {
+                const colors = tryGeneratePalette(count, pen, background, existing);
+                if (colors) return colors;
+            }
+            return null;
+        }
+
+        function tryGeneratePalette(count, pen, background, existing) {
             const config = paletteConfig;
             const pattern = palettePattern.value;
             const bases = [pen, background].map(hexToOklab);
@@ -546,6 +593,9 @@
             let baseHue = chosen.map(color => hueOf(color.lab)).find(hue => hue !== null);
             const newCount = Math.min(count, config.maxColors - existing.length);
             for (let i = 0; i < newCount; i++) {
+                // 「＋」では変更可能色の直前に挿入するため、その位置のペア相手を参照する。
+                const position = existing.length ? existing.length - 1 : chosen.length;
+                const partner = pattern === 'pairs' ? chosen[position % 2 ? position - 1 : position] : null;
                 let threshold = config.minColorDistance;
                 let best = null;
                 let bestDistance = 0;
@@ -553,9 +603,12 @@
                     if (attempt > 0 && attempt % config.relaxInterval === 0) {
                         threshold = Math.max(config.distanceFloor, threshold / config.relaxFactor);
                     }
-                    const hex = '#' + Math.floor(Math.random() * 0x1000000).toString(16).padStart(6, '0').toUpperCase();
+                    const hex = partner
+                        ? shadeCandidate(partner.lab)
+                        : '#' + Math.floor(Math.random() * 0x1000000).toString(16).padStart(6, '0').toUpperCase();
+                    if (!hex) continue;
                     const lab = hexToOklab(hex);
-                    if (!matchesPattern(pattern, lab, baseHue)) continue;
+                    if (!matchesPattern(pattern, lab, baseHue, partner?.lab)) continue;
                     if (bases.some(base => colorDistance(base, lab) < config.minBaseDistance)) continue;
 
                     // 1色目は比較対象がなく、最小距離は Infinity。
@@ -569,6 +622,12 @@
                 // 試行上限では、背景・ペンの条件を満たす最良候補を使う。
                 if (!best) return null;
                 chosen.push(best);
+                if (pattern === 'pairs' && !existing.length && chosen.length % 2 === 0) {
+                    const last = chosen.length - 1;
+                    if (chosen[last - 1].lab[0] < best.lab[0]) {
+                        [chosen[last - 1], chosen[last]] = [best, chosen[last - 1]];
+                    }
+                }
                 if (baseHue === undefined) baseHue = hueOf(best.lab) ?? undefined;
             }
             return chosen.slice(existing.length).map(color => color.hex);
