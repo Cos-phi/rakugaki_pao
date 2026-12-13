@@ -107,7 +107,7 @@
             margin-top: 8px;
             width: 128x;
         }
-        #randomPaletteBtn {
+        #palettePattern, #randomPaletteBtn {
             height: 42px;
             padding: 0 20px;
             background: transparent;
@@ -116,6 +116,8 @@
             border-radius: 4px;
             font-size: 16px;
         }
+        #palettePattern { width: 148px; padding: 0 8px; margin-right: 8px; }
+        #randomPaletteBtn { padding: 0 10px; }
         #randomPaletteBtn:hover { background: #E0E0E0; }
         #applyRakugakiPaoBtn {
             padding: 0px;
@@ -168,6 +170,12 @@
 
 
             <div class="output-row">
+                <select id="palettePattern" aria-label="配色パターン">
+                    <option value="default">デフォルト</option>
+                    <option value="pale">ペールカラー</option>
+                    <option value="similar">同系色</option>
+                    <option value="opposite">同系色２</option>
+                </select>
                 <button type="button" id="randomPaletteBtn">🎲 Randomize colors</button>
                 <button id="applyRakugakiPaoBtn">▶ Start with this palette</button>
             </div>
@@ -213,6 +221,7 @@
         const paletteColorsDiv = document.getElementById('paletteColors');
         const applyRakugakiPaoBtn = document.getElementById('applyRakugakiPaoBtn');
         const randomPaletteBtn = document.getElementById('randomPaletteBtn');
+        const palettePattern = document.getElementById('palettePattern');
         const copyPaletteUrlBtn = document.getElementById('copyPaletteUrlBtn');
         const paletteSetList = document.getElementById('paletteSetList');
         const paletteSetListContainer = document.getElementById('paletteSetListContainer');
@@ -243,6 +252,11 @@
             const isJapanese = typeof lang === 'string' && lang.toLowerCase().startsWith('ja');
             applyRakugakiPaoBtn.textContent = isJapanese ? '▶ このパレットではじめる' : '▶ Start with this palette';
             randomPaletteBtn.textContent = isJapanese ? '🎲 ランダム配色' : '🎲 Randomize colors';
+            if (!isJapanese) {
+                palettePattern.setAttribute('aria-label', 'Color pattern');
+                const labels = ['Default', 'Pale', 'Analogous', 'Analogous 2'];
+                Array.from(palettePattern.options).forEach((option, i) => option.textContent = labels[i]);
+            }
             randomPaletteBtn.dataset.error = isJapanese ? '配色を生成できませんでした。もう一度お試しください。' : 'Could not generate colors. Please try again.';
         }
 
@@ -253,7 +267,10 @@
             relaxInterval: 100,
             relaxFactor: 1.1,
             maxAttempts: 1000,
-            maxColors: 8
+            maxColors: 8,
+            paleLightness: [0.70, 0.95],
+            paleChroma: [0.055, 0.115],
+            hueTolerance: 30
         };
 
         loadPaletteFromUrl();
@@ -499,10 +516,34 @@
             return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
         }
 
+        // OKLabのa,bからOKLCHのクロマと色相を求める。無彩色は基準にしない。
+        function hueOf([, a, b]) {
+            return Math.hypot(a, b) < 0.02 ? null : Math.atan2(b, a) * 180 / Math.PI;
+        }
+
+        function matchesPattern(pattern, lab, baseHue) {
+            if (pattern === 'default') return true;
+            if (pattern === 'pale') {
+                const [minL, maxL] = paletteConfig.paleLightness;
+                const [minC, maxC] = paletteConfig.paleChroma;
+                const chroma = Math.hypot(lab[1], lab[2]);
+                return lab[0] >= minL && lab[0] <= maxL && chroma >= minC && chroma <= maxC;
+            }
+            const hue = hueOf(lab);
+            if (hue === null) return false;
+            if (baseHue === undefined) return true;
+            const diff = Math.abs(hue - baseHue);
+            const distance = Math.min(diff, 360 - diff);
+            return distance <= paletteConfig.hueTolerance ||
+                (pattern === 'opposite' && 180 - distance <= paletteConfig.hueTolerance);
+        }
+
         function generateRandomPalette(count, pen, background, existing = []) {
             const config = paletteConfig;
+            const pattern = palettePattern.value;
             const bases = [pen, background].map(hexToOklab);
             const chosen = existing.map(hex => ({ hex, lab: hexToOklab(hex) }));
+            let baseHue = chosen.map(color => hueOf(color.lab)).find(hue => hue !== null);
             const newCount = Math.min(count, config.maxColors - existing.length);
             for (let i = 0; i < newCount; i++) {
                 let threshold = config.minColorDistance;
@@ -514,6 +555,7 @@
                     }
                     const hex = '#' + Math.floor(Math.random() * 0x1000000).toString(16).padStart(6, '0').toUpperCase();
                     const lab = hexToOklab(hex);
+                    if (!matchesPattern(pattern, lab, baseHue)) continue;
                     if (bases.some(base => colorDistance(base, lab) < config.minBaseDistance)) continue;
 
                     // 1色目は比較対象がなく、最小距離は Infinity。
@@ -527,6 +569,7 @@
                 // 試行上限では、背景・ペンの条件を満たす最良候補を使う。
                 if (!best) return null;
                 chosen.push(best);
+                if (baseHue === undefined) baseHue = hueOf(best.lab) ?? undefined;
             }
             return chosen.slice(existing.length).map(color => color.hex);
         }
