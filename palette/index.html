@@ -141,7 +141,7 @@
             border-radius: 0 4px 4px 0;
         }
         #copyRandomUrl:hover { background: #39394D; }
-        #randomSettings h2 { font-size: 18px; margin: 16px 0; }
+        #randomSettings .dialog-title-container { margin-bottom: 16px; }
         #randomSettings label { display: block; margin-bottom: 6px; }
         #randomSettings select {
             width: 100%;
@@ -236,7 +236,7 @@
         </div>
     </app>
 
-    <dialog id="randomSettings" class="modal-content" aria-labelledby="settingsTitle">
+    <dialog id="randomSettings" class="modal-content">
         <div class="dialog-title-container">
             <button type="button" id="closeSettings" class="close-dialog-button">×</button>
             <input id="randomUrl" type="text" readonly>
@@ -244,7 +244,6 @@
                 <img src="../image/copytoclipboard_gray.svg" alt="" style="height:70%;width:70%">
             </button>
         </div>
-        <h2 id="settingsTitle"></h2>
         <label for="palettePattern" id="patternLabel"></label>
         <select id="palettePattern" aria-describedby="patternHelp"></select>
         <p id="patternHelp" aria-live="polite"></p>
@@ -357,7 +356,7 @@
             applyRakugakiPaoBtn.textContent = isJapanese ? '▶ このパレットではじめる' : '▶ Start with this palette';
             randomPaletteBtn.textContent = localize('ランダム配色', 'Randomize colors');
             const title = localize('ランダム配色の設定', 'Random palette settings');
-            document.getElementById('settingsTitle').textContent = title;
+            randomSettings.setAttribute('aria-label', title);
             randomSettingsBtn.setAttribute('aria-label', title);
             closeSettings.setAttribute('aria-label', localize('閉じる', 'Close'));
             randomUrl.setAttribute('aria-label', localize('ランダム配色URL', 'Random palette URL'));
@@ -369,7 +368,6 @@
             for (const [key, pattern] of Object.entries(patterns)) {
                 palettePattern.add(new Option(pattern.name, key));
             }
-            randomCount.add(new Option(localize('現在の色数', 'Keep current count'), ''));
             randomCount.add(new Option(localize('ランダム（2～8色）', 'Random (2–8 colors)'), '0'));
             for (let i = 2; i <= paletteConfig.maxColors; i++) {
                 randomCount.add(new Option(localize(i + '色', i + ' colors'), String(i)));
@@ -415,10 +413,8 @@
             const params = new URLSearchParams(location.search);
             const requested = parseRandomSettings(params.get('random'));
             const settings = requested || parseRandomSettings(localStorage.getItem(settingsKey));
-            if (settings) {
-                palettePattern.value = settings.pattern;
-                randomCount.value = settings.count;
-            }
+            if (settings) palettePattern.value = settings.pattern;
+            randomCount.value = settings?.count || String(paletteColors.length + 1);
             updateRandomSettings();
             if (requested) randomizePalette();
         }
@@ -793,18 +789,54 @@
             return chosen.slice(existing.length).map(color => color.hex);
         }
 
+        let revealTimer;
+        let displayedColors = null;
+
+        function finishReveal() {
+            if (!displayedColors) return;
+            clearTimeout(revealTimer);
+            displayedColors = null;
+            const colors = [...paletteColors, changeableColor];
+            paletteColorsDiv.querySelectorAll('.palette-input').forEach((input, i) => {
+                input.value = colors[i];
+            });
+            drawPreview();
+        }
+
+        // 色を直接編集するときは、カラーピッカーを開く前に確定色を表示する。
+        paletteColorsDiv.addEventListener('pointerdown', finishReveal);
+        paletteColorsDiv.addEventListener('focusin', finishReveal);
+
+        function revealColors(previous) {
+            const inputs = paletteColorsDiv.querySelectorAll('.palette-input');
+            const colors = [...paletteColors, changeableColor];
+            displayedColors = colors.map((_, i) => previous[i] ?? backgroundColor);
+            inputs.forEach((input, i) => input.value = displayedColors[i]);
+            let index = 0;
+            function revealNext() {
+                const input = inputs[index];
+                displayedColors[index] = colors[index];
+                input.value = colors[index];
+                drawPreview();
+                index++;
+                if (index < colors.length) revealTimer = setTimeout(revealNext, 80);
+                else displayedColors = null;
+            }
+            revealNext();
+        }
+
         function randomizePalette() {
-            const count = randomCount.value === '' ? paletteColors.length + 1
-                : randomCount.value === '0' ? 2 + Math.floor(Math.random() * (paletteConfig.maxColors - 1))
+            const count = randomCount.value === '0' ? 2 + Math.floor(Math.random() * (paletteConfig.maxColors - 1))
                 : Number(randomCount.value);
             const colors = generateRandomPalette(count, blackPenColor, backgroundColor);
             if (!colors) {
                 alert(randomPaletteBtn.dataset.error);
                 return;
             }
+            const previous = displayedColors ?? [...paletteColors, changeableColor];
             changeableColor = colors.pop();
             paletteColors = colors;
-            updateAll();
+            updateAll(previous);
             return true;
         }
 
@@ -902,13 +934,25 @@
             });
         }
 
+        let previousColorCount;
         // 出力更新
-        function updateAll() {
+        function updateAll(previous = null) {
+            clearTimeout(revealTimer);
+            displayedColors = null;
+            const count = paletteColors.length + 1;
+            if (previousColorCount !== undefined && previousColorCount !== count && randomCount.value !== '0') {
+                randomCount.value = String(count);
+                updateRandomSettings();
+            }
+            previousColorCount = count;
             renderPaletteColors();
             paletteStr = `${blackPenColor},${backgroundColor}|${paletteColors.join(',')}|${changeableColor}`;
             updatePaletteUrlPreview();
-            // Update preview canvas
-            try { drawPreview(); } catch(e) { /* ignore if preview not ready */ }
+            if (previous && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                revealColors(previous);
+            } else {
+                drawPreview();
+            }
         }
 
         // 入力イベント
@@ -959,9 +1003,9 @@
         }
 
         async function loadPreviewImages(){
-            const promises = previewImagePaths.map(p => loadImage(p));
-            previewImages = await Promise.all(promises);
-            lineImage = await loadImage('palette_line.png');
+            [lineImage, ...previewImages] = await Promise.all(
+                ['palette_line.png', ...previewImagePaths].map(loadImage)
+            );
             drawPreview();
         }
 
@@ -990,7 +1034,7 @@
             // draw palette color layers (palette_color1..7)
             for(let i=0;i<7;i++){
                 const img = previewImages[i];
-                const color = paletteColors[i];
+                const color = i < paletteColors.length ? (displayedColors ?? paletteColors)[i] : null;
                 if(!img || !color) continue;
                 const colored = colorizeToCanvas(img, color);
                 if(colored) previewCtx.drawImage(colored, 0, 0, previewCanvas.width, previewCanvas.height);
