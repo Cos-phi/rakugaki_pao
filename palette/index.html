@@ -42,6 +42,24 @@
             margin-right: 2px;
             cursor: pointer;
         }
+        button.palette-preview-div {
+            display: flex;
+            flex-wrap: wrap;
+            align-content: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 0;
+            border-radius: 0;
+            box-sizing: border-box;
+        }
+        /* 5・6色のときだけ1行を3色までにする */
+        button.palette-preview-div.three-columns { padding-inline: 24px; }
+        .palette-preview-div > span {
+            width: 22px;
+            height: 22px;
+            box-sizing: border-box;
+            border: 1px solid currentColor;
+        }
         #paletteeditor-content {
             position: relative;
             width: 720px;
@@ -507,13 +525,7 @@
                 const div = document.createElement('div');
                 div.className = 'palette-set-item';
 
-                // 色プレビュー
-                const previewDiv = document.createElement('img');
-                previewDiv.src = getPaletteImageUrl(encoded);
-                previewDiv.className = 'palette-preview-div';
-                previewDiv.addEventListener('click', () => applyPaletteSet(encoded));
-
-                div.appendChild(previewDiv);
+                div.appendChild(createPalettePreview(encoded, idx));
                 const controls = document.createElement('div');
                 controls.className = 'palette-set-item-buttons';
                 function addButton(content, label, action, disabled = false) {
@@ -576,11 +588,24 @@
             const url = `https://kurajo.ivory.ne.jp/rakugaki_pao/c.php?p=${encodePalette(paletteStr)}`;
             return url;
         }
-        // パレットプレビュー画像URL生成
-        function getPaletteImageUrl(encodedPaletteStr) {
-            //const url = `${location.origin}${location.pathname.substring(0, location.pathname.lastIndexOf('/') + 1)}image?colors=${encodedPaletteStr}`;
-            const url = `https://kurajo.ivory.ne.jp/rakugaki_pao/palette/image.cgi?colors=${encodedPaletteStr}`;
-            return url;
+        function createPalettePreview(encoded, index) {
+            const [main, palette, extra] = decodePalette(encoded).split('|');
+            const [pen, background] = main.split(',');
+            const colors = [palette, extra].filter(Boolean).join(',').split(',').filter(Boolean);
+            const preview = document.createElement('button');
+            preview.type = 'button';
+            preview.className = 'palette-preview-div';
+            preview.classList.toggle('three-columns', colors.length === 5 || colors.length === 6);
+            preview.style.backgroundColor = background || '#F2EEE6';
+            preview.style.color = pen || '#464658';
+            preview.setAttribute('aria-label', localize(`パレット${index + 1}を適用`, `Apply palette ${index + 1}`));
+            for (const color of colors) {
+                const swatch = document.createElement('span');
+                swatch.style.backgroundColor = color;
+                preview.appendChild(swatch);
+            }
+            preview.addEventListener('click', () => applyPaletteSet(encoded));
+            return preview;
         }
         // パレットURLプレビュー更新
         function updatePaletteUrlPreview(){
