@@ -339,8 +339,8 @@
         const localize = (ja, en) => isJapanese ? ja : en;
         const patterns = {
             free: {
-                name: localize('完全ランダム', 'Free Random'),
-                help: localize('色相・彩度・明度を限定せず、さまざまな色を生成します。',
+                name: localize('ランダム', 'Free Random'),
+                help: localize('色相・彩度・明度を限定せずパレットを生成します。',
                     'Generates a mix of colors without restricting hue, chroma or lightness.')
             },
             palecolor: {
@@ -350,12 +350,12 @@
             },
             similar: {
                 name: localize('同系色', 'Analogous Colors'),
-                help: localize('色相の近い色を集めて、統一感のある配色を生成します。',
+                help: localize('色相の近い統一感のある配色を生成します。',
                     'Combines similar hues for a harmonious palette.')
             },
             accent: {
                 name: localize('アクセントカラー', 'Accent Color'),
-                help: localize('同系色を中心に、左端の1色だけを反対色にします。',
+                help: localize('同系色を中心に、1色だけ反対色にします。',
                     'Places a contrasting accent on the left and groups similar hues to its right.')
             },
             pair: {
@@ -402,7 +402,7 @@
             copyRandomUrl.title = localize('ランダム配色URLをコピー', 'Copy random palette URL');
             copyRandomUrl.setAttribute('aria-label', copyRandomUrl.title);
             generateRandom.textContent = randomPaletteBtn.title;
-            document.getElementById('patternLabel').textContent = localize('配色パターン', 'Color pattern');
+            document.getElementById('patternLabel').textContent = localize('ランダム配色パターン', 'Random color pattern');
             document.getElementById('countLabel').textContent = localize('色数', 'Number of colors');
             for (const [key, pattern] of Object.entries(patterns)) {
                 palettePattern.add(new Option(pattern.name, key));
