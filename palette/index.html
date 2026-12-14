@@ -114,18 +114,26 @@
             overflow-y: auto;
         }
         #randomSettings::backdrop { background: rgba(0,0,0,.5); }
-        #randomSettingsBtn {
+        .random-controls {
+            display: inline-flex;
+            flex: none;
+            color: #36364A;
+            border: 1px solid currentColor;
+            border-radius: 4px;
+        }
+        .random-controls button {
             display: grid;
             place-items: center;
-            width: 36px;
-            height: 42px;
-            margin-left: 4px;
+            height: 40px;
+            color: inherit;
             padding: 0;
             background: transparent;
             border: 0;
-            opacity: .72;
+            cursor: pointer;
         }
-        #randomSettingsBtn:hover, #randomSettingsBtn:focus-visible { opacity: 1; }
+        #randomPaletteBtn { width: 48px; border-radius: 3px 0 0 3px; }
+        #randomSettingsBtn { width: 32px; border-left: 1px solid #36364A55; border-radius: 0 3px 3px 0; }
+        .random-controls button:hover { background: #E0E0E0; }
         #randomUrl {
             margin-left: auto;
             margin-right: 0;
@@ -158,17 +166,6 @@
         #patternHelp { margin: 8px 0 16px; min-height: 3em; }
         #randomSettings .select-container { margin-top: 20px; align-items: center; gap: 8px; }
         #generateRandom { width: 172px; flex-shrink: 0; }
-        #randomPaletteBtn {
-            height: 42px;
-            padding: 0 20px;
-            background: transparent;
-            color: #36364A;
-            border: 1px solid currentColor;
-            border-radius: 4px;
-            font-size: 16px;
-        }
-        #randomPaletteBtn { padding: 0 10px; }
-        #randomPaletteBtn:hover { background: #E0E0E0; }
         #applyRakugakiPaoBtn {
             padding: 0px;
             width: 320px;
@@ -220,10 +217,14 @@
 
 
             <div class="output-row">
-                <button type="button" id="randomPaletteBtn">Randomize colors</button>
-                <button type="button" id="randomSettingsBtn" aria-haspopup="dialog" aria-controls="randomSettings">
-                    <img src="../image/setting.svg" width="21" height="21" alt="">
-                </button>
+                <div class="random-controls">
+                    <button type="button" id="randomPaletteBtn">
+                        <img src="../image/roulette.svg" width="28" height="28" alt="">
+                    </button>
+                    <button type="button" id="randomSettingsBtn" aria-haspopup="dialog" aria-controls="randomSettings">
+                        <img src="../image/slider.svg" width="18" height="18" alt="">
+                    </button>
+                </div>
                 <button id="applyRakugakiPaoBtn">▶ Start with this palette</button>
             </div>
 
@@ -354,15 +355,16 @@
         function setLocaleLabels(){
             document.documentElement.lang = isJapanese ? 'ja' : 'en';
             applyRakugakiPaoBtn.textContent = isJapanese ? '▶ このパレットではじめる' : '▶ Start with this palette';
-            randomPaletteBtn.textContent = localize('ランダム配色', 'Randomize colors');
-            const title = localize('ランダム配色の設定', 'Random palette settings');
+            randomPaletteBtn.title = localize('ランダム配色', 'Randomize colors');
+            randomPaletteBtn.setAttribute('aria-label', randomPaletteBtn.title);
+            const title = localize('ランダム配色の生成オプション', 'Random palette options');
             randomSettings.setAttribute('aria-label', title);
             randomSettingsBtn.setAttribute('aria-label', title);
             closeSettings.setAttribute('aria-label', localize('閉じる', 'Close'));
             randomUrl.setAttribute('aria-label', localize('ランダム配色URL', 'Random palette URL'));
             copyRandomUrl.title = localize('ランダム配色URLをコピー', 'Copy random palette URL');
             copyRandomUrl.setAttribute('aria-label', copyRandomUrl.title);
-            generateRandom.textContent = randomPaletteBtn.textContent;
+            generateRandom.textContent = randomPaletteBtn.title;
             document.getElementById('patternLabel').textContent = localize('配色パターン', 'Color pattern');
             document.getElementById('countLabel').textContent = localize('色数', 'Number of colors');
             for (const [key, pattern] of Object.entries(patterns)) {
@@ -403,7 +405,8 @@
             const code = pattern + randomCount.value;
             localStorage.setItem(settingsKey, code);
             document.getElementById('patternHelp').textContent = patterns[pattern].help;
-            randomSettingsBtn.title = patterns[pattern].name + ' / ' + randomCount.selectedOptions[0].text;
+            randomSettingsBtn.title = randomSettingsBtn.getAttribute('aria-label') + '\n' +
+                patterns[pattern].name + ' / ' + randomCount.selectedOptions[0].text;
             randomUrl.value = new URL('./?random=' + code, location.href).href;
             randomUrl.scrollLeft = randomUrl.scrollWidth;
             copyStatus.textContent = '';
