@@ -101,7 +101,7 @@
             background: transparent;
             image-rendering: pixelated;
         }
-        #copyPaletteUrlBtn, #copyRandomUrl {
+        #copyPaletteUrlBtn, #copyRandomUrl, #downloadPalette {
             height: 32px;
             width: 32px;
             padding: 1px;
@@ -109,10 +109,10 @@
             background: none;
             cursor: pointer;
         }
-        #copyPaletteUrlBtn:hover {
+        #copyPaletteUrlBtn:hover, #downloadPalette:hover, #openPalette:hover {
             background-color: #E0E0E0;
         }
-        #copyPaletteUrlBtn:active, #copyRandomUrl:active {
+        #copyPaletteUrlBtn:active, #copyRandomUrl:active, #downloadPalette:active {
             padding: 5px;
         }
         #add-palette-set-btn {
@@ -152,6 +152,17 @@
         #randomPaletteBtn { width: 48px; border-radius: 3px 0 0 3px; }
         #randomSettingsBtn { width: 32px; border-left: 1px solid #36364A55; border-radius: 0 3px 3px 0; }
         .random-controls button:hover { background: #E0E0E0; }
+        #openPalette {
+            display: grid;
+            place-items: center;
+            width: 42px;
+            height: 42px;
+            margin-left: 8px;
+            color: #36364A;
+            background: transparent;
+            border: 1px solid currentColor;
+            border-radius: 4px;
+        }
         #randomUrl {
             margin-left: auto;
             margin-right: 0;
@@ -215,6 +226,9 @@
                 <button id="copyPaletteUrlBtn">
                     <img src="../image/copytoclipboard.svg" alt="Copy" style="height : 80%; width: 80%;">
                 </button>
+                <button type="button" id="downloadPalette">
+                    <img src="../image/download.svg" alt="" style="width:80%; height:80%">
+                </button>
             </div>
         </div>
         <div id="paletteeditor-content">
@@ -243,6 +257,10 @@
                         <img src="../image/slider.svg" width="18" height="18" alt="">
                     </button>
                 </div>
+                <button type="button" id="openPalette">
+                    <img src="../image/open.svg" width="24" height="24" alt="">
+                </button>
+                <input type="file" id="paletteFile" accept="image/*" hidden>
                 <button id="applyRakugakiPaoBtn">▶ Start with this palette</button>
             </div>
 
@@ -274,6 +292,7 @@
         </div>
     </dialog>
 
+    <script src="palette-image.js"></script>
     <script>
         // 初期値
         const defaultColors = ["#FBA9A7", "#FAC48D", "#F9F19A", "#7BB07F", "#9DBEEA", "#D4C8F4", "#F0C6F0"];
@@ -1075,6 +1094,18 @@
             }
         }
 
+        PaletteImage.setup({
+            localize, hexToOklab,
+            current: () => ({ pen: blackPenColor, background: backgroundColor, colors: [...paletteColors, changeableColor] }),
+            apply({ pen, background, colors }) {
+                if (pen) blackPenColor = pen;
+                if (background) backgroundColor = background;
+                paletteColors = colors.slice(0, -1);
+                changeableColor = colors[colors.length - 1];
+                syncInputs();
+                updateAll();
+            }
+        });
         setLocaleLabels();
         loadPaletteFromUrl();
         initializeRandomSettings();
