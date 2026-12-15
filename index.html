@@ -18,7 +18,7 @@
                 <button id="manual" class="controls-top-button">
                     <img src="image/manual.svg" style="height: 100%;" alt="Manual">
                 </button>
-                <button id="palette-edit" class="controls-top-button">
+                <button id="palette-edit" class="controls-top-button" disabled>
                     <img src="image/palette.svg" style="height: 100%;" alt="Palette Edit">
                 </button>
             </div>
@@ -179,6 +179,7 @@
         </div>
     </div>
 
+    <div id="palette-editor" hidden></div>
     <script>
 
         // HTML要素の取得
@@ -567,7 +568,6 @@
         // イベントリスナーの登録
         clearButton.addEventListener('click', clearCanvas);
         manualButton.addEventListener('click', openManual);
-        paletteEditButton.addEventListener('click', openPaletteEdit);
 
         copyButton.addEventListener('click', copyImage);
         saveButton.addEventListener('click', saveImage);
@@ -623,6 +623,7 @@
 
         // ショートカットキーの登録
         document.addEventListener('keydown', event => {
+            if (app.hidden) return;
             const target = event.target;
 
             // 全画面共通のショートカット
@@ -905,8 +906,7 @@
         function saveLocalstorage() {
             saveLayeronlocalstorage(localstorageKeyBlack,blackLayer);    
             saveLayeronlocalstorage(localstorageKeyColor,colorLayer);    
-            const paletteStr = `${blackPenColor},${backgroundColor}|${paletteColors.join(',')}|${curPaletteColor}`;
-            window.localStorage.setItem(localstorageKeyPalette, paletteStr);
+            window.localStorage.setItem(localstorageKeyPalette, currentPalette());
         }
         
         function saveLayeronlocalstorage(localstoragekey,layer){
@@ -1735,8 +1735,27 @@
         }
 
         // パレット編集表示
-        function openPaletteEdit(){
-            location.href = "palette"
+        function currentPalette() {
+            return `${blackPenColor},${backgroundColor}|${paletteColors.join(',')}|${curPaletteColor}`;
+        }
+
+        function applyPalette(value) {
+            // 選択中のブラシは同じ位置を維持し、色数が減った場合は先頭に戻す
+            const index = paletteColors.indexOf(prevColor);
+            const [main, colors, extra] = value.split('|');
+            [blackPenColor, backgroundColor] = main.split(',');
+            paletteColors = colors.split(',');
+            curPaletteColor = extra;
+            prevColor = index < 0 ? extra : paletteColors[index] || paletteColors[0];
+            currentColor = ctxCurrentLayer === ctxBlack ? blackPenColor : prevColor;
+            colorPalette.value = ctxCurrentLayer === ctxBlack ? extra : prevColor;
+            colorEraser.style.backgroundColor = backgroundColor;
+            initializeBackgroundCanvas();
+            colorBrushButtonsContainer.replaceChildren();
+            createColorBrushButtons();
+            createChangeableColorBrushButton();
+            updateToolsState();
+            localStorage.setItem(localstorageKeyPalette, currentPalette());
         }
 
         // マニュアル表示
@@ -2666,6 +2685,52 @@
         } else{
             // 未認証。何もしません。
         }
+    </script>
+    <script src="palette/palette-image.js?v=3"></script>
+    <script src="palette/editor.js?v=3"></script>
+    <script>
+    (() => {
+        const editor = document.getElementById('palette-editor');
+        const open = createPaletteEditor(editor, {
+            embedded: true,
+            onCancel: close,
+            onApply(value) {
+                applyPalette(value);
+                close();
+            }
+        });
+        let drawingScroll = 0;
+
+        function showEditor() {
+            drawingScroll = window.scrollY;
+            app.hidden = true;
+            editor.hidden = false;
+            open(currentPalette());
+            window.scrollTo(0, 0);
+        }
+
+        function close() {
+            if (history.state?.paletteEditor) history.back();
+        }
+
+        paletteEditButton.disabled = false;
+        paletteEditButton.addEventListener('click', () => {
+            history.pushState({ paletteEditor: true }, '');
+            showEditor();
+        });
+        window.addEventListener('popstate', () => {
+            if (history.state?.paletteEditor) {
+                showEditor();
+            } else if (!editor.hidden) {
+                editor.dispatchEvent(new Event('paletteclose'));
+                editor.hidden = true;
+                app.hidden = false;
+                paletteEditButton.focus({ preventScroll: true });
+                window.scrollTo(0, drawingScroll);
+            }
+        });
+        if (history.state?.paletteEditor) showEditor();
+    })();
     </script>
 </body>
 </html>

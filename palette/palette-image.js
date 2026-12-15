@@ -140,10 +140,10 @@ const PaletteImage = (() => {
         return { colors };
     }
 
-    function setup({ localize, hexToOklab, current, apply }) {
-        const download = document.getElementById('downloadPalette');
-        const open = document.getElementById('openPalette');
-        const input = document.getElementById('paletteFile');
+    function setup({ root, localize, hexToOklab, current, apply }) {
+        const download = root.getElementById('downloadPalette');
+        const open = root.getElementById('openPalette');
+        const input = root.getElementById('paletteFile');
         download.title = localize('パレットをPNGで保存', 'Download palette as PNG');
         open.title = localize('画像から配色を読み込む', 'Import colors from an image');
         for (const button of [download, open]) button.setAttribute('aria-label', button.title);

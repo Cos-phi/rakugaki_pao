@@ -1,0 +1,201 @@
+.palette-row { padding: 24px; text-align: center;}
+.palette-label { display: inline-block; width: 120px; }
+.pen-background-input { width: 32px;}
+.palette-input { width: 64px;height: 64px; border-radius: 4px; border: 1px solid #36364A; cursor: pointer; }
+.color-list { display: flex; gap: 1px; margin-bottom: 8px; }
+.color-item { display: flex; flex-wrap: wrap; justify-content: center; width: 80px; }
+.add-color-btn {  height: 64px; border-radius: 4px; border: 1px solid #36364A; color: #36364A; font-size: 12px; text-align: center; cursor: pointer; }
+.color-edit-btn { border-style:none; background:none; font-size:12px; cursor:pointer; }
+.output-row { margin-top: 24px; display: flex; text-align:center}
+.output-box { width: 100%; font-size: 14px; }
+.palette-set-item { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; margin: 8px; width: 128px;}
+.palette-set-item-buttons { display: flex; justify-content: center; width: 100%; margin-top: 4px; }
+.palette-set-item-buttons button {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: #36364A;
+    font-size: 18px;
+}
+.palette-set-item-buttons button:enabled:hover { background: #E0E0E0; }
+.palette-set-item-buttons button:disabled { cursor: default; opacity: 0.3; }
+.palette-preview-div {
+    width: 128px;
+    height: 128px;
+    border: 1px solid #36364A;
+    margin-left: 2px;
+    margin-right: 2px;
+    cursor: pointer;
+}
+button.palette-preview-div {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 0;
+    border-radius: 0;
+    box-sizing: border-box;
+}
+/* 5・6色のときだけ1行を3色までにする */
+button.palette-preview-div.three-columns { padding-inline: 24px; }
+.palette-preview-div > span {
+    width: 22px;
+    height: 22px;
+    box-sizing: border-box;
+    border: 1px solid currentColor;
+}
+#paletteeditor-content {
+    position: relative;
+    width: 720px;
+    margin-bottom: 16px;
+    color: #36364A;
+    border: 1px solid #505050;
+    background-color: #F2EEE6;
+    box-sizing:border-box;
+    padding: 32px 32px;
+}
+#paletteSetListContainer {
+    position: relative;
+    width: 720px;
+    color: #36364A;
+    border: 0px solid #505050;
+    box-sizing:border-box;
+}
+#palette-url-preview, #randomUrl {
+    margin-left: 32px;
+    margin-right: 2px;
+    height: 24px;
+    width: 400px;
+    padding: 2px 8px;
+    font-size: 10px;
+    color: #36364A;
+    background:#F0F0F0;
+    border-radius: 4px;
+    border:#36364A solid 1px;
+}
+.preview-container {
+    display:flex;
+    justify-content:center;
+    margin-bottom:16px;
+}
+#previewCanvas {
+    width: 360px;
+    height: 360px;
+    border: 0px outset #36364A;
+    background: transparent;
+    image-rendering: pixelated;
+}
+#copyPaletteUrlBtn, #copyRandomUrl, #downloadPalette {
+    height: 32px;
+    width: 32px;
+    padding: 1px;
+    border: none;
+    background: none;
+    cursor: pointer;
+}
+#copyPaletteUrlBtn:hover, #downloadPalette:hover, #openPalette:hover {
+    background-color: #E0E0E0;
+}
+#copyPaletteUrlBtn:active, #copyRandomUrl:active, #downloadPalette:active {
+    padding: 5px;
+}
+#add-palette-set-btn {
+    font-size: 32px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    margin-left: 8px;
+    margin-top: 8px;
+    width: 128x;
+}
+#randomSettings {
+    margin: 0;
+    border: none;
+    color: #DDD9E8;
+    overflow-y: auto;
+}
+#randomSettings::backdrop { background: rgba(0,0,0,.5); }
+.random-controls {
+    display: inline-flex;
+    flex: none;
+    color: #36364A;
+    border: 1px solid currentColor;
+    border-radius: 4px;
+}
+.random-controls button {
+    display: grid;
+    place-items: center;
+    height: 40px;
+    color: inherit;
+    padding: 0;
+    background: transparent;
+    border: 0;
+    cursor: pointer;
+}
+#randomPaletteBtn { width: 48px; border-radius: 3px 0 0 3px; }
+#randomSettingsBtn { width: 32px; border-left: 1px solid #36364A55; border-radius: 0 3px 3px 0; }
+.random-controls button:hover { background: #E0E0E0; }
+#openPalette {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    margin-left: 8px;
+    color: #36364A;
+    background: transparent;
+    border: 1px solid currentColor;
+    border-radius: 4px;
+}
+#randomUrl {
+    margin-left: auto;
+    margin-right: 0;
+    width: 246px;
+    height: 26px;
+    background: #292938;
+    color: #DDD9E8;
+    border-color: transparent;
+    border-radius: 4px 0 0 4px;
+}
+#copyRandomUrl {
+    background: #292938;
+    border-radius: 0 4px 4px 0;
+}
+#copyRandomUrl:hover { background: #39394D; }
+#randomSettings .dialog-title-container { margin-bottom: 16px; }
+#randomSettings label { display: block; margin-bottom: 6px; }
+#randomSettings select {
+    width: 100%;
+    height: 42px;
+    padding: 0 10px;
+    background: #292938;
+    color: #DDD9E8;
+    border: none;
+    border-radius: 4px;
+    font-size: 16px;
+    cursor: pointer;
+}
+#patternHelp, #copyStatus { font-size: 14px; line-height: 1.5; color: #BDBDD9; }
+#patternHelp { margin: 8px 0 16px; min-height: 3em; }
+#randomSettings .select-container { margin-top: 20px; align-items: center; gap: 8px; }
+#generateRandom { width: 172px; flex-shrink: 0; }
+#applyRakugakiPaoBtn {
+    padding: 0px;
+    width: 320px;
+    height: 42px;
+    margin-left: auto;
+    background-color: #6364ff;
+    color: white;
+    font-size: 16px;
+    font-weight: bold;
+    border: none;
+    border-radius: 4px;
+}
+#applyRakugakiPaoBtn:hover {
+    background-color: #563ACC;
+}
