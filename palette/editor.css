@@ -41,8 +41,13 @@ button.palette-preview-div {
     border-radius: 0;
     box-sizing: border-box;
 }
-/* 5・6色のときだけ1行を3色までにする */
-button.palette-preview-div.three-columns { padding-inline: 24px; }
+/* 1マスを2列分（8px + 間隔6px + 8px）にして、5色の上段を半マスずらす */
+button.palette-preview-div.three-columns {
+    display: grid;
+    grid-template-columns: repeat(6, 8px);
+}
+.three-columns > span { grid-column: span 2; }
+.three-columns > span:first-child:nth-last-child(5) { grid-column: 2 / span 2; }
 .palette-preview-div > span {
     width: 22px;
     height: 22px;
