@@ -180,6 +180,7 @@
     </div>
 
     <div id="palette-editor" hidden></div>
+    <script src="posting.js?v=1"></script>
     <script>
 
         // HTML要素の取得
@@ -255,8 +256,6 @@
 
         // 引数の取得
         const params = new URLSearchParams(document.location.search);
-        const code = params.get('code');
-        const miauthSession = params.get('session');
         const importKeyBlack = params.get('importblacklayer');
         const importKeyColor = params.get('importcolorlayer');
 
@@ -276,12 +275,10 @@
         // ストレージキー
         const localstorageKeyBlack = 'blacklayerlskey';
         const localstorageKeyColor = 'colorlayerlskey';
-        const localstorageKeyAccessToken = 'accesstokenkey';
         const localstorageKeyFirstStrokeTime = 'FirstStrokeTimekey';
         const localstorageKeyAccumulatedDrawingTime = 'AccumulatedDrawingTimekey';
         const localstorageKeyLastDrawingTime = 'LastDrawingTimekey';
         const localstorageKeyStrokeCount = 'StrokeCountkey';
-        const localstorageKeyDestinationServerName = 'destinationservernamekey';
         const localstorageKeyPalette = 'palettecolorskey';
 
         // デフォルト色設定
@@ -327,104 +324,22 @@
         const ctxActiveStroke = activeStrokeLayer.getContext('2d');
         const ctxCombined = combinedCanvas.getContext('2d');
 
-        // 投稿に関する情報
-        const mastodonServerDataMain = {
-            "mistodon.cloud": {
-                app_type: "mistodon",
-                hostname: "mistodon.cloud",
-                client_id:"kxcPRIOf0YfLnd_RP9kzjycaRdxiAAJfS2yPCYopB-4",
-                client_secret:"lDCqUUok59GkUUfbOcLKVU4n1H8vOM3s97bB6KC6bZ4",
-            },            
-            "fedibird.com": {
-                app_type: "mastodon",
-                hostname: "fedibird.com",
-                client_id:"5BeHayqwh2hVzj_rWA_JwITrUs1u5jX3nkFd32b6JTE",
-                client_secret:"PsMoMYAj4qXwBH36NGGAhJA2SjytPvbY9m9GAJ1Erl8",
-            },
-            "pawoo.net": {
-                app_type: "mastodon",
-                hostname: "pawoo.net",
-                client_id:"zOFX6S8B6SIrRNktQbbEAy_R_Nuah9yHWeuDsFCqHpM",
-                client_secret:"3P6EWn-MA3ZK8HA1RDNdilnAzfOM8OGkmw9Ipr-uWvw",
-            },
-            "social.vivaldi.net": {
-                app_type: "mastodon",
-                hostname: "social.vivaldi.net",
-                client_id:"tbOnSdwUzVSJFK830t7Uy_z_M95nHZ7UBwVPS1Vgltw",
-                client_secret:"NAEhDNKn0-75uz5psais6he26ZnkkBRImlDUtWeQDbs",
-            },
-        };
-        const mastodonServerDataDev = {
-            "mistodon.cloud": {
-                app_type: "mistodon",
-                hostname: "mistodon.cloud",
-                client_id:"ahEQR-_jEZYLC1UjgBx9M5yJGFtmzxunRPCjqGz-ZAY",
-                client_secret:"D9_84dg-8gDfuXe4Qp2wrEwbWfJEMxdIoNjlCHHBgt0",
-            },
-            "fedibird.com": {
-                app_type: "mastodon",
-                hostname: "fedibird.com",
-                client_id:"kS_5YdvHvVYor577pNlro2FXEazbp91f79QACC4gkKo",
-                client_secret:"ciPBpCvLc6UuAY5ljuKH6wXffCcVC_-9CswTmgvO7Gw",
-            },
-            "pawoo.net": {
-                app_type: "mastodon",
-                hostname: "pawoo.net",
-                client_id:"NpSF1ecT6DMWbJ_jubfst8izkLMT0wucNvlplW0CIoA",
-                client_secret:"yVuZae0um2mwTHtEWVHi614FwG4OpVnZiY4E-paGaRQ",
-            },
-            "social.vivaldi.net": {
-                app_type: "mastodon",
-                hostname: "social.vivaldi.net",
-                client_id:"Ne7kEjFyWPypJfogOzWrBNN5Yeytgt9mjnPrW-rjAO0",
-                client_secret:"IyQl0JURx-I-SZ3easfikM5ajQgp1qcQ3d-aJsxV9V0",
-            },
-        };
-        const misskeyServerData = {
-            "tanoshii.site": {
-                app_type: "misskey",
-                hostname: "tanoshii.site",
-            },
-            "sushi.ski": {
-                app_type: "misskey",
-                hostname: "sushi.ski",
-            },
-            "misskey.io": {
-                app_type: "misskey",
-                hostname: "misskey.io",
-            },
-            "misskey.favskey.online": {
-                app_type: "misskey",
-                hostname: "misskey.favskey.online",
-            },
-        };
-        let serverData = {...mastodonServerDataMain,...misskeyServerData};
-        let redirect_uri = "https://kurajo.ivory.ne.jp/rakugaki_pao/index.html";
-        if( window.location.origin.includes('cos-phi.github.io') ){
-            serverData = {...mastodonServerDataDev,...misskeyServerData};
-            redirect_uri = "https://cos-phi.github.io/rakugaki_pao/index.html";
-        }
-
-        const destinationServerName = window.localStorage.getItem(localstorageKeyDestinationServerName) || "mistodon.cloud";
-        
-        let app_info = serverData[destinationServerName] ?? {app_type: "misskey", hostname: destinationServerName};
-        let hostName = app_info.hostname;
-        let serverUrl = "https://" + hostName; 
-        
-        const localstorageKeyMisskeyAccessTokenPrefix = 'destinationmisskeyserveraccesstokenkey_';
-        const localstorageKeyMisskeyAccessToken = localstorageKeyMisskeyAccessTokenPrefix + destinationServerName;
-        const miauth_name = "rakugaki_pao";
-        const miauth_permission = ["write:notes", "write:drive"];
+        const development = location.hostname === 'cos-phi.github.io';
+        const shareUrl = development
+            ? 'https://cos-phi.github.io/rakugaki_pao/'
+            : 'https://kurajo.ivory.ne.jp/rakugaki_pao/';
+        const posting = createPostingClient({
+            storage: localStorage, request: window.fetch.bind(window), redirectUri: shareUrl + "index.html", development
+        });
+        const { hostName, appType } = posting;
 
         const manualUrl = "manual.html"
-        const shareUrl = toDirectoryPathSimple(redirect_uri);
         
         let currentCanvasRotationAngle = 0;
 
-        destinationServerSelect.value = destinationServerName;
-        authButtonImg.src = "image/"+ app_info.app_type + "_disable.svg";
-        postButtonImg.src = "image/"+ app_info.app_type + ".svg";
-        postingDummyButtonImg.src = "image/"+ app_info.app_type + "_active.svg";
+        authButtonImg.src = "image/"+ appType + "_disable.svg";
+        postButtonImg.src = "image/"+ appType + ".svg";
+        postingDummyButtonImg.src = "image/"+ appType + "_active.svg";
         destinationServerResetButton.textContent = hostName;
 
 
@@ -440,7 +355,6 @@
         colorPalette.value = curPaletteColor;
         let isEraser = false;
         let undoStack = [];
-        let accessToken = null;
 
         let isWaitingFirstStroke = window.localStorage.getItem(localstorageKeyFirstStrokeTime) == null;
         let strokeCount = Number(window.localStorage.getItem(localstorageKeyStrokeCount) || 0);
@@ -691,7 +605,6 @@
         updateToolsState(); 
         initializePostDialog();
         initializeModal();
-        restoreAccessTokenOnLocalstorage();
         initializeBackgroundCanvas();
         updateDrawingStatusLabel();
  
@@ -973,13 +886,6 @@
             }
         }
 
-        function restoreAccessTokenOnLocalstorage() {
-            accessToken = window.localStorage.getItem(localstorageKeyAccessToken);
-            const misskeyAccessToken = window.localStorage.getItem(localstorageKeyMisskeyAccessToken);
-            if (misskeyAccessToken != null) {
-                accessToken = misskeyAccessToken;
-            }
-        }
         function reloadPage(){
             saveLocalstorage();
             location.reload()
@@ -987,14 +893,9 @@
 
         function cleanUrlAndReload(){
             saveLocalstorage();
-            location.href = toDirectoryPathSimple(redirect_uri);
+            location.href = location.origin === new URL(shareUrl).origin ? shareUrl : location.pathname;
         }
         
-        function toDirectoryPathSimple(fullUrl) {
-            const urlObj = new URL(fullUrl);
-            const directoryPathname = urlObj.pathname.substring(0,urlObj.pathname.lastIndexOf('/') + 1);
-            return urlObj.protocol + '//' + urlObj.host + directoryPathname;
-        }
 
         // Undo機能に関する関数
         function saveState() {
@@ -1677,7 +1578,7 @@
         
         function deactivatePostingProgressBar(){
             progressBar.style.visibility = 'hidden';
-            postButton.style.display = '';
+            postButton.style.display = authButton.style.display === 'none' ? '' : 'none';
             postingDummyButton.style.display = 'none';
         }
 
@@ -1771,36 +1672,19 @@
 
         function populateDestinationServerSelect() { // サーバーリストをselectに反映
             destinationServerSelect.innerHTML = ''; // 既存のオプションをクリア
-            for (const key in serverData) {
-                if (serverData.hasOwnProperty(key)) {
-                    const server = serverData[key];
-                    const option = document.createElement("option");
-                    option.value = key;
-                    let label = key;
-                    // if (server.app_type === "misskey") label += " (Misskey)";
-                    // if (server.app_type === "mastodon" || server.app_type === "mistodon") label += " (Mastodon)";
-                    option.textContent = label;
-                    destinationServerSelect.appendChild(option);
-                }
+            for (const host of posting.serverNames) {
+                destinationServerSelect.add(new Option(host, host));
             }
         }
 
         function authDestinationServer() {
-            const newServerName = destinationServerSelect.value;
-            const newAppInfo = serverData[newServerName];
-            
-            app_info = newAppInfo;
-            hostName = app_info.hostname;
-            serverUrl = "https://" + hostName;
-            window.localStorage.setItem(localstorageKeyDestinationServerName,destinationServerSelect.value);
-            window.localStorage.removeItem(localstorageKeyAccessToken);
-            if (window.localStorage.getItem(localstorageKeyMisskeyAccessTokenPrefix + hostName) != null) {
-                reloadPage();
-            } else if (app_info.app_type === "misskey") {
-                startMiAuth();
-            } else {
-                getAuthCodeRedirect();
-            }
+            connectServer(destinationServerSelect.value);
+        }
+
+        function connectServer(host) {
+            const url = posting.selectServer(host);
+            if (url) location.href = url;
+            else reloadPage();
         }
 
         // 投稿先追加ダイアログ
@@ -1811,56 +1695,18 @@
 
         async function authAddDestinationServer() {
             addAuthDestinationServerButton.disabled = true;
-            const inputUrlString = normalizeUrl(destinationServerUrlInput.value);
-            let newUrl;
             try {
-                newUrl = new URL(inputUrlString);
-            } catch (e) {
-                alert('Misskeyサーバーの URL を入力してくださいまし。 / Please input Misskey server URL');
-                addAuthDestinationServerButton.disabled = false;
-                return; 
-            }
-            const isMisskey = await isMisskeyUrl(newUrl.origin);
-            if (isMisskey) {
-                console.log('Misskey server!');
-                window.localStorage.setItem(localstorageKeyDestinationServerName,newUrl.hostname);
-                window.localStorage.removeItem(localstorageKeyAccessToken);
-                serverUrl = newUrl.origin;     
-                if (window.localStorage.getItem(localstorageKeyMisskeyAccessTokenPrefix + newUrl.hostname) != null) {
-                    reloadPage();
-                }else{       
-                    startMiAuth();
+                const host = await posting.findMisskeyServer(destinationServerUrlInput.value);
+                if (host) {
+                    connectServer(host);
+                } else {
+                    alert('Misskeyサーバーを確認できませんでした。 / Could not verify the Misskey server.');
                 }
-            }else{
-                alert('このURLはMisskeyサーバーではないみたいですの。MisskeyサーバーのURLを入力してくださいまし。/ True URL is not Misskey server. Please input Misskey server URL.');
+            } catch (error) {
+                alert('Misskeyサーバーの URL を入力してくださいまし。 / Please input Misskey server URL');
+            } finally {
                 addAuthDestinationServerButton.disabled = false;
-                return;
             }
-        }
-
-        async function isMisskeyUrl(url) {
-            const apiMetaUrl = `${url}/api/meta`;
-            try {
-                const response = await fetch(apiMetaUrl, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: "{}"
-                });
-                if (!response.ok) return false;
-                const data = await response.json();
-                const misskeyKeys = ["version", "name", "features"];
-                const hitCount = misskeyKeys.filter(key => key in data).length;
-                return hitCount >= 2;   // Misskey 固有のキーが複数存在していれば Misskey と判定
-            } catch (e) {
-                return false; // fetch 失敗 → Misskey でない
-            }
-        }
-        
-        function normalizeUrl(input) {
-            if (input.startsWith("https://")) {
-                return inpu.trim();
-            }
-            return "https://" + input.trim();
         }
 
         function initializeModal(){
@@ -1875,226 +1721,55 @@
         }
 
         // 投稿処理
-        function postToDestinationServer() {
+        async function postToDestinationServer() {
             savePostSetting();
             combineCanvas();
-            const dataURL = combinedCanvas.toDataURL('image/png');
-            if (app_info.app_type === "misskey") {
-                postImageToMisskey(dataURL, accessToken);
-            } else {
-                postImage(dataURL, accessToken);
-            }
-        }
-
-        function postImage(dataURL, accessToken) {
             setOutputFileName();
             activatePostingProgressBar();
             closeDialog();
-            fetch(`${serverUrl}/api/v1/media`, {
-                    method: 'POST',
-                    headers: {
-                        'Authorization': `Bearer ${accessToken}`,
-                    },
-                    body: (() => {
-                        const formData = new FormData();
-                        formData.append('file', dataURLToBlob(dataURL), outputFileName);
-                        return formData;
-                    })()
-            })
-            .then(response => { 
-                if (!response.ok) {
-                    accessToken = null;
-                    window.localStorage.removeItem(localstorageKeyAccessToken);
-                    throw "PostError";
-                }
-                return response.json()
-            })
-            .then(data => {
-                return fetch(`${serverUrl}/api/v1/statuses`, {
-                    method: 'POST',
-                    headers: {
-                        'Authorization': `Bearer ${accessToken}`,
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({
-                        status: postComment,
-                        media_ids: [data.id],
-                        visibility: publishingLevel,
-                        sensitive: isSensitive,
-                    }),
+            try {
+                await posting.post({
+                    image: dataURLToBlob(combinedCanvas.toDataURL('image/png')),
+                    filename: outputFileName,
+                    text: postComment,
+                    visibility: publishingLevel,
+                    sensitive: isSensitive
                 });
-            })
-            .then(() => {
-                deactivatePostingProgressBar();
-                setTimeout(() => {
-                    showMessage(currentTranslations.messages.postedSuccess)
-                    initializePostDialog();
-                }, 100);
-                
-            })
-            .catch(error => {
-                if (error == "PostError")
-                {
-                    deactivatePostingProgressBar();
-                    alert("ポストエラーですの。トークンが駄目みたいですのでcodeを取り直しますわ。もう一度ポストしてみてくださいね。 / Post error. Token is invalid. Please try posting again after re-authentication.");
-                    getAuthCodeRedirect();
-                }
-                else
-                {
-                    deactivatePostingProgressBar();
-                    console.error('Error:', error);
-                    alert('投稿中によくわからないエラーが発生しましたの‥‥ / An unknown error occurred while posting');
-                }
-            });
-        }
-        function postImageToMisskey(dataURL, accessToken) {
-            setOutputFileName();
-            activatePostingProgressBar();
-            closeDialog();
-
-            // 画像アップロード
-            fetch(`${serverUrl}/api/drive/files/create`, {
-                method: 'POST',
-                headers: { 'Authorization': `Bearer ${accessToken}` },
-                body: (() => {
-                    const formData = new FormData();
-                    formData.append('file', dataURLToBlob(dataURL), outputFileName);
-                    formData.append('isSensitive', isSensitive);
-                    return formData;
-                })()
-            })
-            .then(res => {
-                if (!res.ok) {
-                    if (res.status === 401) throw { type: "MisskeyAuthError" };
-                    return res.json().then(err => { throw err; });
-                }
-                return res.json();
-            })
-            .then(file => {
-                // ノート投稿
-                return fetch(`${serverUrl}/api/notes/create`, {
-                    method: 'POST',
-                    headers: {
-                        'Authorization': `Bearer ${accessToken}`,
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        text: postComment,
-                        fileIds: [file.id],
-                        visibility: convertVisibilityForMisskey(publishingLevel),
-                        // cw: CWFLAG ? "CW message" : undefined
-                    })
-                });
-            })
-            .then(res => {
-                if (!res.ok) {
-                    if (res.status === 401) throw { type: "MisskeyAuthError" };
-                    return res.json().then(err => { throw err; });
-                }
-                return res.json();
-            })
-            .then(() => {
-                deactivatePostingProgressBar();
                 setTimeout(() => {
                     showMessage(currentTranslations.messages.postedSuccess);
                     initializePostDialog();
                 }, 100);
-            })
-            .catch(async error => {
-                deactivatePostingProgressBar();
-                if (error.type === "MisskeyAuthError") {
-                    // アクセストークン無効時の処理
-                    accessToken = null;
-                    window.localStorage.removeItem(localstorageKeyMisskeyAccessToken);
+            } catch (error) {
+                if (error.status === 401) {
                     authButton.style.display = '';
-                    postButton.style.display = 'none';
-                    showMessage(currentTranslations.messages.misskeyAuthError);
-                } else if (error instanceof Response) {
-                    const errJson = await error.json();
-                    alert('Misskey投稿中にエラー: ' + JSON.stringify(errJson) + ' / Error during Misskey post: ' + JSON.stringify(errJson));
-                    console.error(errJson);
+                    if (appType === 'misskey') {
+                        showMessage(currentTranslations.messages.misskeyAuthError);
+                    } else {
+                        alert("認証が無効です。再認証後にもう一度投稿してください。 / Please re-authenticate and try posting again.");
+                        location.href = posting.reauthorize();
+                    }
                 } else {
-                    alert('Misskey投稿中にエラーが発生しました / An error occurred during Misskey post');
                     console.error(error);
+                    alert('投稿中にエラーが発生しました / An error occurred while posting');
                 }
-            });
-        }
-
-        function convertVisibilityForMisskey(mastodonVisibility) {
-            switch (mastodonVisibility) {
-                case "public": return "public";
-                case "unlisted": return "home";
-                case "private": return "followers";
-                case "direct": return "specified";
-                default: return "public";
+            } finally {
+                deactivatePostingProgressBar();
             }
         }
 
-        function getAuthCodeRedirect() {
-            document.location = `${serverUrl}/oauth/authorize?response_type=code&redirect_uri=${redirect_uri}&scope=write&client_id=${app_info.client_id}`;
-        }
-
-        function startMiAuth() {
-            // ランダムなセッションIDを生成
-            const session = Math.random().toString(36).slice(2);
-            window.localStorage.setItem('miauth_session', session);
-
-            // MiAuth URL生成
-            const url = `${serverUrl}/miauth/${session}?name=${encodeURIComponent(miauth_name)}&callback=${encodeURIComponent(redirect_uri)}&permission=${encodeURIComponent(miauth_permission.join(','))}`;
-            window.location.href = url;
-        }
-
-        function enablePostButton() {
-            authButton.style.display = 'none';
-            postButton.style.display = '';
-        }
-
-
-        // 読み込み時の認証処理
-        if (accessToken) { // MastodonもしくはMisskey認証済みの場合
-            enablePostButton();
-        } else if(code) { // Mastodon認証後の処理
-            fetch(`${serverUrl}/oauth/token`, 
-                    {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/x-www-form-urlencoded'
-                        },
-                        body: `code=${code}&client_id=${app_info.client_id}&client_secret=${app_info.client_secret}&grant_type=authorization_code&redirect_uri=${redirect_uri}&scope=write`
-                    }
-                )
-                .then(response => {
-                    if (!response.ok) {
-                        getAuthCodeRedirect() // トークンエラーのため、再度認証を要求
-                        throw "TokenError";
-                    }
-                    return response.json()
-                })
-                .then(data =>{
-                    accessToken = data.access_token;
-                    window.localStorage.setItem(localstorageKeyAccessToken, accessToken);
-                    cleanUrlAndReload();
-                })
-        } else if (miauthSession && app_info.app_type === "misskey") { // Misskey認証後の処理
-            fetch(`${serverUrl}/api/miauth/${miauthSession}/check`, 
-                    {
-                        method: "POST"
-                    }
-                )
-                .then(res => res.json())
-                .then(data => {
-                    if (data.ok && data.token) {
-                        accessToken = data.token;
-                        window.localStorage.setItem(localstorageKeyMisskeyAccessToken, accessToken);
-                        cleanUrlAndReload();
-                    } else {
-                        // alert("Misskey認証に失敗しました");
-                        cleanUrlAndReload();
-                    }
-                });
-        } else{
-            // 未認証。何もしません。
-        }
+        posting.authenticate(params).then(result => {
+            if (result === 'ready') {
+                authButton.style.display = 'none';
+                postButton.style.display = '';
+            } else if (result === 'reload') {
+                cleanUrlAndReload();
+            } else if (result === 'reauthorize') {
+                location.href = posting.reauthorize();
+            }
+        }).catch(error => {
+            console.error(error);
+            alert('認証に失敗しました / Authentication failed');
+        });
     </script>
     <script src="timelapse.js?v=1"></script>
     <script>initializeTimelapse();</script>
