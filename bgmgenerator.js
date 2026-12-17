@@ -1,12 +1,29 @@
 const renderTimelapseBgm = (() => {
   "use strict";
   const MOODS = {
+    bittersweet: { bpm:84, wave:"sine", melodyWave:"triangle", melodyVol:.21, range:[60,76], decay:.64,
+      minor:["Am7","Em7","Fmaj7","C/E","Dm7","Am7","Fmaj7","E7"], roll:.045 },
+    sparkle: { bpm:112, wave:"sine", melodyWave:"sine", melodyVol:.19, range:[72,88], decay:.58,
+      minor:["Am7","Cmaj7","Fmaj7","Em7"], roll:.075, partial:2.01 },
+    quirky: { bpm:116, wave:"triangle", melodyWave:"triangle", melodyVol:.22, range:[62,81], decay:.18,
+      minor:["Am7","Dm7","E7sus4","E7"], roll:0 },
+    japanese: { bpm:96, wave:"triangle", melodyWave:"sine", melodyVol:.23, range:[60,81], decay:.32,
+      minor:["AmOpen","GOpen","DOpen","AmOpen"], roll:.055, partial:3 },
+    jazz: { bpm:126, wave:"sine", melodyWave:"triangle", melodyVol:.19, range:[60,79], decay:.48,
+      minor:["Am7","Dm7","Bm7b5","E7"], roll:.012 },
+    rush: { bpm:156, wave:"triangle", melodyWave:"square", melodyVol:.105, range:[65,82], decay:.17,
+      minor:["Am7","Fmaj7","G7","Em7","Fmaj7","Dm7","E7sus4","E7"], roll:0 },
     playful: { bpm:120, wave:"triangle", melodyWave:"sine", volume:.14, melodyVol:.18, bassVol:.12, density:1.0, range:[64,81], step:0.25, chordBars:2, decay:.20, reverb:.10 },
     soft:    { bpm:96,  wave:"triangle", melodyWave:"triangle", volume:.11, melodyVol:.13, bassVol:.08, density:.72, range:[60,77], step:0.5, chordBars:2, decay:.42, reverb:.15 },
     ambient: { bpm:100, wave:"sine", melodyWave:"sine", volume:.09, melodyVol:.12, bassVol:.06, density:.58, range:[60,79], step:0.5, chordBars:2, decay:.62, reverb:.23 },
     retro:   { bpm:132, wave:"square", melodyWave:"square", volume:.09, melodyVol:.10, bassVol:.09, density:1.15, range:[65,84], step:0.25, chordBars:1, decay:.12, reverb:.02 }
   };
   const CHORDS = {
+    COpen:   { root:36, notes:[48,55,60,62] },
+    GOpen:   { root:43, notes:[55,62,67,69] },
+    DOpen:   { root:38, notes:[50,57,62,64] },
+    AmOpen:  { root:45, notes:[57,64,69,72] },
+    Bm7b5:   { root:47, notes:[59,62,65,69] },
     C6:      { root:48, notes:[60,64,67,69], tones:[0,4,7,9] },
     Am7:     { root:45, notes:[57,60,64,67], tones:[0,3,7,10] },
     Fmaj7:   { root:41, notes:[53,57,60,64], tones:[0,4,7,11] },
@@ -23,6 +40,12 @@ const renderTimelapseBgm = (() => {
     Amadd9:  { root:33, notes:[45,52,55,57,59,64], tones:[0,7,12,14] }
   };
   const PROGRESSIONS = {
+    bittersweet:["Fmaj7","G7","Em7","Am7","Dm7","C/E","Fmaj7","G7"],
+    sparkle:["C6","Em7","Fmaj7","G7sus4"],
+    quirky:["C6","G7","C/E","Fmaj7","Dm7","G7"],
+    japanese:["COpen","GOpen","AmOpen","COpen"],
+    jazz:["Cmaj7","Am7","Dm7","G7","Em7","Am7","Dm7","G7"],
+    rush:["C6","G7","Am7","Em7","Fmaj7","C/E","Dm7","G7"],
     playful:["C6","Am7","Fmaj7","C/E","Dm7","G7","G7sus4"],
     soft:["Cmaj7","Am7","Fmaj7","G7"],
     ambient:["Cmaj7","Em7","Dm7","G7"],
@@ -83,13 +106,14 @@ const renderTimelapseBgm = (() => {
     const { duration, drawingEnd: end, finalStart } = timeline;
     const beat = 60 / cfg.bpm, beatsToEnd = end / beat;
     const events = [];
-    const progression = key.mode === "minor" ? key.progression : PROGRESSIONS[mood];
-    const finalChord = CHORDS[key.final];
+    const minor = key.mode === "minor";
+    const progression = minor ? (cfg.minor ?? key.progression) : PROGRESSIONS[mood];
+    const finalChord = mood === "japanese" ? CHORDS[minor ? "AmOpen" : "COpen"] : CHORDS[key.final];
     function shiftedChord(name) {
       const base = CHORDS[name] || CHORDS.Cmaj7;
       return { ...base, root:base.root+key.shift, notes:base.notes.map(n=>n+key.shift), tones:base.tones };
     }
-    const chordDuration = mood === "playful" ? 2 : (mood === "retro" ? 2 : 2);
+    const chordDuration = 2;
     function chordAt(t) {
       if (t >= end - 1.5) return key.dominant;
       const idx = Math.floor(Math.max(0,t) / (beat*chordDuration));
@@ -121,7 +145,7 @@ const renderTimelapseBgm = (() => {
     const [low,high] = cfg.range;
     const rhythmPatterns = character.rhythms;
     const motifShapes = character.shapes;
-    const scale = (mood === "retro" ? [0,2,4,7,9] : key.scale).map(pc=>(pc+key.shift)%12);
+    const scale = (mood === "retro" || mood === "japanese" ? [0,2,4,7,9] : key.scale).map(pc=>(pc+key.shift)%12);
     function candidatesFor(chord, around) {
       const out=[];
       for(let n=low;n<=high;n++) {
@@ -131,6 +155,7 @@ const renderTimelapseBgm = (() => {
           out.push({n,w:(chordTone?4.5:1)*(Math.abs(n-around)<=2?1.6:1)});
         }
       }
+      if (!out.length) return candidatesFor(chord, Math.round((low+high)/2));
       return out;
     }
     function pickPitch(chord, target, previous, allowLeap=false) {
@@ -140,7 +165,9 @@ const renderTimelapseBgm = (() => {
       return weighted(rng,pool.map(c=>({v:c.n,w:c.w/(1+Math.abs(c.n-target)*.8)})));
     }
     let t = 1, lastNote = 69 + Math.floor(rng()*8), phraseIndex=0, lastShape=null;
-    const beatEnd = end - 0.42;
+    // Keep the original four moods' timing and seeded event order intact.
+    const arranged = !["soft", "playful", "ambient", "retro"].includes(mood);
+    const beatEnd = end - (arranged ? beat * 1.5 : .42);
     while (t < beatEnd) {
       const pat = choose(rng, rhythmPatterns);
       let shape;
@@ -173,15 +200,64 @@ const renderTimelapseBgm = (() => {
       const restChance=Math.min(.68, character.rest + (mood==="ambient"?.12:(mood==="soft"?.06:0)));
       if(rng()<restChance && t<beatEnd-beat*.8) t+=choose(rng,[.125,.25,.25])*beat;
     }
-    // Cadence: descending pickup then tonic chord tone at exact drawing end.
+    if (arranged) arrange(events, mood, beat, end, progression, shiftedChord, rng);
+    // Leave the last phrase clear for the cadence.
     const cadenceStart = Math.max(1, end - beat*1.5);
-    events.push({type:"melody", t:cadenceStart, dur:beat*.5, note:key.cadence[0]+key.shift, vel:.68, name:key.dominant, cadence:true});
+    const pickup = mood === "japanese" ? (minor ? 67 : 74) : key.cadence[0];
+    events.push({type:"melody", t:cadenceStart, dur:beat*.5, note:pickup+key.shift, vel:.68, name:key.dominant, cadence:true});
     events.push({type:"melody", t:cadenceStart+beat*.5, dur:Math.max(.12,end-(cadenceStart+beat*.5)), note:key.cadence[1]+key.shift, vel:.78, name:key.finalLabel, cadence:true});
     // Resolve when the finished drawing returns, then hold the tonic sonority into the visual outro.
     events.push({type:"final", t:finalStart, dur:duration-finalStart, notes:finalChord.notes.map(n=>n+key.shift), name:key.finalLabel, vel:.78});
     events.sort((a,b)=>a.t-b.t || ({bass:0,chord:1,melody:2,final:3}[a.type]-({bass:0,chord:1,melody:2,final:3}[b.type])));
     return {mood,character:characterName,characterLabel:character.label,key:keyName,keyLabel:key.label,mode:key.mode,duration,seed,bpm:cfg.bpm,drawEnd:end,finalStart,beat,cfg,events};
   }
+  function arrange(events, mood, beat, end, progression, shiftedChord, rng) {
+    const cutoff = end - 1.5 * beat;
+    const original = events.splice(0);
+    for (const e of original) {
+      if (mood === "jazz") {
+        // Swing eighth notes while keeping each downbeat in place.
+        const phase = (e.t / beat) % 1;
+        e.t += Math.min(phase, 1 - phase) * beat / 3;
+        if (e.type === "bass") continue;
+        if (e.type === "chord") {
+          e.t += beat * 2/3;
+          e.dur = Math.min(e.dur, beat * .68);
+        }
+      }
+      if (e.t >= cutoff) continue;
+      e.dur = Math.min(e.dur, cutoff - e.t);
+      if (mood === "quirky") {
+        e.dur *= .46;
+        if (e.type === "bass" && rng() < .5) e.note += 12;
+        if (e.type === "melody" && rng() < .32) e.note += e.note < 72 ? 12 : -12;
+      }
+      if (mood === "bittersweet" && e.type === "melody") {
+        e.dur = Math.min(cutoff - e.t, e.dur * 1.25);
+      }
+      if (e.type === "chord" && ["sparkle","rush","japanese","bittersweet"].includes(mood)) {
+        const fast = mood === "rush";
+        const step = beat * (fast ? .25 : .5);
+        const order = fast ? [0,2,1,3] : mood === "bittersweet" ? [3,2,1,0] : [0,1,2,3];
+        for (let i=0; i*step < e.dur - .001; i++) {
+          const note = e.notes[order[i % 4]] + (mood === "sparkle" ? 12 : 0);
+          events.push({...e, t:e.t+i*step, notes:[note], dur:Math.min(step*(fast ? 1.4 : 2.6), cutoff-e.t-i*step)});
+        }
+      } else {
+        events.push(e);
+      }
+    }
+    if (mood === "jazz") {
+      for (let i=0; i*beat < cutoff; i++) {
+        const index = Math.floor(i/2);
+        const chord = shiftedChord(progression[index % progression.length]);
+        const next = shiftedChord(progression[(index+1) % progression.length]);
+        const note = i%2 ? choose(rng, [chord.root+7, next.root-1, next.root+1]) : chord.root;
+        events.push({type:"bass", t:i*beat, dur:Math.min(.95*beat, cutoff-i*beat), note, vel:.62});
+      }
+    }
+  }
+
   function envelope(gain, t, dur, peak, decay, release=.05) {
     const d=Math.max(.035,dur);
     gain.gain.setValueAtTime(0.0001,t);
@@ -228,16 +304,23 @@ const renderTimelapseBgm = (() => {
       if(e.type==="chord" || isFinal){
         const notes=e.notes;
         notes.forEach((n,i)=>{
-          const noteDur=isFinal?Math.min(dur, song.duration-e.t):Math.min(dur, song.drawEnd-eventT);
+          const delay = isFinal ? i * (cfg.roll ?? 0) : 0;
+          const noteDur=isFinal?Math.min(dur, song.duration-e.t)-delay:Math.min(dur, song.drawEnd-eventT);
           if(noteDur<=0)return;
           const pan=(i-(notes.length-1)/2)*.12;
-          voices.push(...createVoice(ctx,dry,midiHz(n),t,noteDur,cfg.wave,
+          voices.push(...createVoice(ctx,dry,midiHz(n),t+delay,noteDur,cfg.wave,
             (isFinal?.075:.040)*e.vel, isFinal?.52:.28,pan));
+          if (isFinal && song.mood === "quirky") {
+            createVoice(ctx,dry,midiHz(n+12),t+.23,noteDur,cfg.wave,.026,.52,pan);
+          }
         });
       } else if(e.type==="bass"){
         voices.push(...createVoice(ctx,dry,midiHz(e.note),t,Math.min(dur,Math.max(.06,song.drawEnd-eventT)),"sine",.065*e.vel,.35,0));
       } else if(e.type==="melody"){
         const peak=cfg.melodyVol*.18*e.vel;
+        if (cfg.partial) {
+          createVoice(ctx,dry,midiHz(e.note)*cfg.partial,t,Math.min(dur,.24),"sine",peak*.42,.3);
+        }
         voices.push(...createVoice(ctx,dry,midiHz(e.note),t,Math.min(dur,.7*drawingScale),cfg.melodyWave,peak,cfg.decay,(e.note%2?-.12:.12)));
       }
     }

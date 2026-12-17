@@ -45,7 +45,7 @@ const createTimelapse = (() => {
             key.setAttribute('aria-label', labels[1]);
             random.title = labels[2];
             random.setAttribute('aria-label', labels[2]);
-            ['soft','playful','ambient','retro'].forEach((value, i) =>
+            ['soft','playful','ambient','retro','bittersweet','sparkle','quirky','japanese','jazz','rush'].forEach((value, i) =>
                 mood.add(new Option(currentTranslations.bgmMoods[i], value)));
             ['bouncy','rolling','sparse','floaty'].forEach((value, i) =>
                 character.add(new Option(currentTranslations.bgmCharacters[i], value)));
@@ -231,7 +231,9 @@ const createTimelapse = (() => {
                 if (!frames.length) throw new Error("No frames available");
                 const exportFrames = video.prepare(frames, mode);
                 const duration = mode.durationSec ?? frames.length / 30 + TIMELAPSE_EXPORT_OVERHEAD_SECONDS;
-                const timeline = { duration, drawingStart: 1, drawingEnd: duration - 2.5, finalStart: duration - 2 };
+                const drawingEnd = duration - 2.5;
+                // 暗転の中央で完成絵への切り替えと最後の和音を同時に始める。
+                const timeline = { duration, drawingStart: 1, drawingEnd, finalStart: drawingEnd + 0.25 };
                 const music = settings ? await renderTimelapseBgm(settings, timeline) : null;
                 signal.throwIfAborted();
                 const blob = await video.exportVideo(exportFrames, getCanvas(), frames.length,
@@ -404,7 +406,7 @@ const createTimelapse = (() => {
                     if (elapsed >= duration) break;
                     tick = Math.max(tick, Math.floor(elapsed * 30));
                     const t = tick / 30;
-                    const drawing = t >= drawingStart - 0.25 && t < drawingEnd + 0.25;
+                    const drawing = t >= drawingStart - 0.25 && t < finalStart;
                     let bitmap = finalBitmap, number = frameCount, seconds = last.elapsedTimeSec;
                     if (drawing) {
                         const fraction = (t - drawingStart) / (drawingEnd - drawingStart);
@@ -416,7 +418,7 @@ const createTimelapse = (() => {
                         number = frames[index].frameNumber ?? frames[index].id ?? index + 1;
                         seconds = frames[index].elapsedTimeSec;
                     }
-                    const fadeCenter = t < drawingStart ? drawingStart - 0.25 : drawingEnd + 0.25;
+                    const fadeCenter = t < drawingStart ? drawingStart - 0.25 : finalStart;
                     const alpha = Math.min(1, Math.abs(t - fadeCenter) / 0.25);
                     const gray = Math.round(240 * alpha);
                     const background = t < drawingEnd ? '#F0F0F0' : `rgb(${gray}, ${gray}, ${gray})`;
