@@ -6,7 +6,7 @@
     <link rel="icon" href="image/favicon.ico">
     <link rel="apple-touch-icon" sizes="180x180" href="image/apple-touch-icon.png">
     <title>rakugaki_pao</title>
-    <link rel="stylesheet" type="text/css" href="style.css?v=28"> <!--v=の値を変えることで、CSSのキャッシュを破棄して再読み込みしてもらいますわ-->
+    <link rel="stylesheet" type="text/css" href="style.css?v=34"> <!--v=の値を変えることで、CSSのキャッシュを破棄して再読み込みしてもらいますわ-->
 </head>
 <body>
     <div id="app">
@@ -139,8 +139,8 @@
             <div id="timelapse-progress-line" style="margin-top:12px; visibility:hidden;">
                 <progress id="timelapse-progress-bar" value="0" max="100" style="width:100%;"></progress>
             </div>
-            <div class="select-container" style="margin-top:12px; gap:8px; align-items:center;">
-                
+            <div id="timelapse-options">
+                <select id="bgm-mood" aria-label="BGM"><option value="">No BGM</option></select>
                 <select id="timelapse-fps-select">
                     <option value="15sec" selected>⏱ 15 sec</option>
                     <option value="30sec">⏱ 30 sec</option>
@@ -148,7 +148,13 @@
                     <option value="30fps">🎥 30 fps</option>
                 </select>
                 <span id="timelapse-estimated-duration" class="timelapse-text">0:00</span>
-                <button id="timelapse-export-button" class="submit-button" style="margin-left:auto;">Export</button>
+                <button id="timelapse-export-button" class="submit-button">Export</button>
+            </div>
+            <div id="bgm-details" hidden>
+                <select id="bgm-character"></select>
+                <select id="bgm-key"></select>
+                <label>Seed <input id="bgm-seed" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{1,6}" required></label>
+                <button id="bgm-random" type="button"><img src="image/roulette.svg" width="28" height="28" alt=""></button>
             </div>
         </div>
     </div>
@@ -413,9 +419,12 @@
                     direct: "✉️　特定の人　"
                 },
                 exportTimelapseButtonLabel: "動画を作成",
-                exportTimelapseButton: "タイムラプス動画を作成してダウンロード",
+                exportTimelapseButton: "タイムラプスを再生して録画",
+                bgmMoods: ["♪柔らか", "♪軽快", "♪不思議", "♪レトロ"],
+                bgmCharacters: ["ぴょこぴょこ", "ころころ", "ぽつぽつ", "ふわふわ"],
+                bgmLabels: ["曲の性格", "調性", "雰囲気・リズム・調性・Seedをランダムに変更"],
                 exportTimelapseButtonLabelGenerating: "作成中...",
-                exportTimelapseButtonLabelSaved: "作成完了！",
+                saveVideo: "動画を保存",
                 messages: {
                     imageCopied: "画像をクリップボードにコピーしました",
                     hashtagCopied: "ハッシュタグをコピーしました",
@@ -457,9 +466,12 @@
                     direct: "✉️　Specific people　"
                 },
                 exportTimelapseButtonLabel: "Export Video",
-                exportTimelapseButton: "Create and Download Video",
+                exportTimelapseButton: "Preview and record timelapse",
+                bgmMoods: ["Soft and calm", "Light and playful", "Quiet and mysterious", "Retro electronic"],
+                bgmCharacters: ["Bouncy", "Rolling", "Sparse", "Floaty"],
+                bgmLabels: ["Character", "Key", "Randomize mood, rhythm, key and seed"],
                 exportTimelapseButtonLabelGenerating: "Generating...",
-                exportTimelapseButtonLabelSaved: "Saved!",
+                saveVideo: "Save Video",
                 messages: {
                     imageCopied: "Image copied to clipboard",
                     hashtagCopied: "Hashtag copied to clipboard",
@@ -538,6 +550,7 @@
                 return;
             }
 
+            if (target.closest('#timelapse-dialog-modal')) return;
             // コメント入力欄でのショートカット
             if (target.id === 'comment-textarea') {
                 if (event.code === 'Enter' && (event.ctrlKey || event.metaKey)) {
@@ -881,6 +894,7 @@
         }
 
         function closeDialog(){
+            timelapse?.discard();
             for (const modal of modals) {
                 modal.style.display = 'none';
             }
@@ -1771,7 +1785,8 @@
             alert('認証に失敗しました / Authentication failed');
         });
     </script>
-    <script src="timelapse.js?v=1"></script>
+    <script src="bgmgenerator.js?v=1"></script>
+    <script src="timelapse.js?v=4"></script>
     <script>initializeTimelapse();</script>
     <script src="palette/palette-image.js?v=3"></script>
     <script src="palette/editor.js?v=3"></script>

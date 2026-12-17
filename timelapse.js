@@ -18,9 +18,54 @@ const createTimelapse = (() => {
         const video = createVideoExporter(formatDrawingStatusLabel);
         let timelapseFrameCount = 0;
 
+        const mood = document.getElementById('bgm-mood');
+        const details = document.getElementById('bgm-details');
+        const character = document.getElementById('bgm-character');
+        const key = document.getElementById('bgm-key');
+        const seed = document.getElementById('bgm-seed');
+        const random = document.getElementById('bgm-random');
+        const controls = [timelapseFpsSelect, mood, character, key, seed, random];
+        let recording = null;
+        let result = null;
+
+        function randomizeSeed() {
+            const next = 100000 + Math.floor(Math.random() * 900000);
+            seed.value = next === Number(seed.value) ? (next === 999999 ? 100000 : next + 1) : next;
+        }
+
+        function changeRandomly(select, first = 0) {
+            const choices = select.length - first;
+            const offset = 1 + Math.floor(Math.random() * (choices - 1));
+            select.selectedIndex = first + (select.selectedIndex - first + offset) % choices;
+        }
+
         function initialize() {
-            timelapseExportButton.title = currentTranslations.exportTimelapseButton;
-            timelapseExportButton.textContent = currentTranslations.exportTimelapseButtonLabel;
+            const labels = currentTranslations.bgmLabels;
+            character.setAttribute('aria-label', labels[0]);
+            key.setAttribute('aria-label', labels[1]);
+            random.title = labels[2];
+            random.setAttribute('aria-label', labels[2]);
+            ['soft','playful','ambient','retro'].forEach((value, i) =>
+                mood.add(new Option(currentTranslations.bgmMoods[i], value)));
+            ['bouncy','rolling','sparse','floaty'].forEach((value, i) =>
+                character.add(new Option(currentTranslations.bgmCharacters[i], value)));
+            for (const value of ['C','G','F','D','Am','Dm','Em']) {
+                key.add(new Option(value, value));
+            }
+            character.selectedIndex = Math.floor(Math.random() * character.length);
+            key.selectedIndex = Math.floor(Math.random() * key.length);
+            randomizeSeed();
+            random.addEventListener('click', () => {
+                changeRandomly(mood, 1); // Keep No BGM out of the roulette.
+                changeRandomly(character);
+                changeRandomly(key);
+                randomizeSeed();
+                discard();
+            });
+            for (const control of [timelapseFpsSelect, mood, character, key, seed]) {
+                control.addEventListener(control === seed ? 'input' : 'change', discard);
+            }
+            discard();
             closeTimelapseDialogButton.addEventListener('click', closeDialog);
             timelapseFpsSelect.addEventListener('change', updateTimelapseEstimatedDuration);
             timelapseExportButton.addEventListener('click', exportTimelapseVideoDialog);
@@ -135,50 +180,86 @@ const createTimelapse = (() => {
             timelapseEstimatedDurationLabel.textContent = `30 fps (${ratio})`;
         }
 
+        function updateControls() {
+            const busy = !!recording;
+            const fixedFps = timelapseFpsSelect.value === '30fps';
+            if (fixedFps) mood.value = '';
+            details.hidden = !mood.value;
+            for (const control of controls) control.disabled = busy;
+            mood.disabled = busy || fixedFps;
+            timelapseProgressLine.style.visibility = busy ? 'visible' : 'hidden';
+            timelapseExportButton.disabled = busy || !timelapseFrameCount;
+            timelapseExportButton.textContent = busy ? currentTranslations.exportTimelapseButtonLabelGenerating
+                : result ? currentTranslations.saveVideo : currentTranslations.exportTimelapseButtonLabel;
+            timelapseExportButton.title = result ? currentTranslations.saveVideo : currentTranslations.exportTimelapseButton;
+            timelapseExportButton.style.backgroundColor = result ? '#49E49E' : '';
+        }
+
+        function discard() {
+            recording?.abort();
+            recording = null;
+            result = null;
+            updateControls();
+        }
+
         async function exportTimelapseVideoDialog(){
-            const frameCount = timelapseFrameCount;
-            if (frameCount === 0) {
-                alert('No timelapse frames available.');
+            if (recording) return;
+            if (result) {
+                downloadBlob(result.blob, result.filename);
+                closeDialog();
                 return;
             }
-
-            timelapseExportButton.disabled = true;
-            timelapseExportButton.textContent = currentTranslations.exportTimelapseButtonLabelGenerating;
-            timelapseFpsSelect.disabled = true;
-            timelapseProgressLine.style.visibility = 'visible';
+            if (mood.value && !seed.reportValidity()) return;
+            const settings = mood.value ? {
+                mood: mood.value, character: character.value, key: key.value, seed: Number(seed.value)
+            } : null;
+            const mode = parseTimelapseExportMode();
+            const job = recording = new AbortController();
+            const { signal } = job;
             timelapseProgressBar.value = 0;
+            updateControls();
+            let audio;
             try {
+                // Unlock playback during the button gesture, before IndexedDB or synthesis.
+                if (settings) {
+                    audio = new (window.AudioContext || window.webkitAudioContext)();
+                    signal.addEventListener('abort', () => audio.close(), { once: true });
+                    await audio.resume();
+                }
                 const frames = await storage.all();
-                const { exportFps, exportFrames } = video.prepare(frames, parseTimelapseExportMode());
-                const blob = await video.exportVideo(exportFps, exportFrames, getCanvas(), frames.length, progress => {
-                    timelapseProgressBar.value = Math.min(100, Math.max(0, progress));
-                }, timelapsePreviewCanvas);
-                const filename = makeTimelapseFileName(blob.type);
-                downloadBlob(blob, filename);
-                // 保存完了後のラベル表示
-                timelapseExportButton.textContent = currentTranslations.exportTimelapseButtonLabelSaved;
-                timelapseExportButton.style.backgroundColor = '#49E49E'; // 緑色に変更
-                timelapseExportButton.disabled = false;
-                setTimeout(() => {
-                    timelapseExportButton.textContent = currentTranslations.exportTimelapseButtonLabel;
-                    timelapseExportButton.style.backgroundColor = ''; // 元の色に戻す
-                }, 3600);
+                signal.throwIfAborted();
+                if (!frames.length) throw new Error("No frames available");
+                const exportFrames = video.prepare(frames, mode);
+                const duration = mode.durationSec ?? frames.length / 30 + TIMELAPSE_EXPORT_OVERHEAD_SECONDS;
+                const timeline = { duration, drawingStart: 1, drawingEnd: duration - 2.5, finalStart: duration - 2 };
+                const music = settings ? await renderTimelapseBgm(settings, timeline) : null;
+                signal.throwIfAborted();
+                const blob = await video.exportVideo(exportFrames, getCanvas(), frames.length,
+                    progress => { timelapseProgressBar.value = progress; },
+                    timelapsePreviewCanvas, timeline, audio, music, signal);
+                signal.throwIfAborted();
+                if (!blob.size) throw new Error('Empty recording');
+                const suffix = settings ? `_${settings.mood}-${settings.character}-${settings.key}-${duration}s-${settings.seed}` : '';
+                result = { blob, filename: makeTimelapseFileName(blob.type, suffix) };
             } catch (e) {
-                console.error(e);
-                alert('Failed to export timelapse.');
-                timelapseExportButton.textContent = currentTranslations.exportTimelapseButtonLabel;
-                timelapseExportButton.disabled = false;
+                if (!signal.aborted) {
+                    console.error(e);
+                    alert('Failed to export timelapse.');
+                }
             } finally {
-                timelapseFpsSelect.disabled = false;
-                timelapseProgressLine.style.visibility = 'hidden';
+                if (audio && audio.state !== 'closed') audio.close();
+                if (recording === job) {
+                    recording = null;
+                    updateControls();
+                }
             }
         }
 
-        function makeTimelapseFileName(mimeType){
+        function makeTimelapseFileName(mimeType, suffix){
             const nowTime = new Date();
             const timeString = nowTime.toLocaleString('ja-JP', {year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).replaceAll('/','').replaceAll(':','').replaceAll(' ','-');
             const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
-            return `${timeString}_rakugaki_pao_timelapse(${getDrawingStatusTextForFilename()}).${ext}`;
+            return `${timeString}_rakugaki_pao_timelapse(${getDrawingStatusTextForFilename()})${suffix}.${ext}`;
         }
 
         function downloadBlob(blob, filename){
@@ -189,7 +270,7 @@ const createTimelapse = (() => {
             setTimeout(() => URL.revokeObjectURL(link.href), 2000);
         }
 
-        return { initialize, capture, clear, open };
+        return { initialize, capture, clear, open, discard };
     }
 
     // 保存形式は従来の IndexedDB v1 と共通。読み出し順は自動採番の主キー順。
@@ -247,142 +328,115 @@ const createTimelapse = (() => {
         }
 
         function prepareTimelapseExportFrames(frames, mode){
-            if (mode.mode === '30fps') {
-                return { exportFps: 30, exportFrames: frames };
-            }
-            const targetSeconds = mode.durationSec;
-            const mainDuration = Math.max(0, targetSeconds - TIMELAPSE_EXPORT_OVERHEAD_SECONDS);
-            if (mainDuration <= 0) {
-                return { exportFps: 30, exportFrames: frames };
-            }
-            const requiredFps = frames.length / mainDuration;
-            if (requiredFps <= 30) {
-                return { exportFps: requiredFps, exportFrames: frames };
-            }
-            const keptFrames = Math.max(1, Math.round(30 * mainDuration));
-            return { exportFps: 30, exportFrames: selectFramesEvenly(frames, keptFrames) };
+            if (mode.mode === '30fps') return frames;
+            const limit = Math.round(30 * (mode.durationSec - TIMELAPSE_EXPORT_OVERHEAD_SECONDS));
+            return frames.length <= limit ? frames : selectFramesEvenly(frames, limit);
         }
 
-        async function exportTimelapseVideo(fps, frames, combinedCanvas, timelapseFrameCount, onProgress, previewCanvas = null){
-            if (frames.length === 0) throw new Error('No timelapse frames to export');
-            const width = combinedCanvas.width;
-            const height = 960;
-            const exportCanvas = document.createElement('canvas');
-            exportCanvas.width = width;
-            exportCanvas.height = height;
-            const exportCtx = exportCanvas.getContext('2d');
-            const previewCtx = previewCanvas ? previewCanvas.getContext('2d') : null;
-            const stream = exportCanvas.captureStream(fps);
-            const silentAudio = createSilentAudioTrack();
-            if (silentAudio && silentAudio.track) {
-                stream.addTrack(silentAudio.track);
+        async function exportTimelapseVideo(frames, combinedCanvas, frameCount, onProgress,
+            previewCanvas, timeline, audio, music, signal) {
+            const canvas = document.createElement('canvas');
+            canvas.width = combinedCanvas.width;
+            canvas.height = 960;
+            const ctx = canvas.getContext('2d');
+            const preview = previewCanvas.getContext('2d');
+            const { duration, drawingStart, drawingEnd, finalStart } = timeline;
+            const finalBitmap = await createImageBitmap(combinedCanvas);
+            const stream = canvas.captureStream(30);
+            const cache = new Map();
+            let silent, recorder, source;
+            const stop = () => {
+                if (recorder?.state === 'recording') recorder.stop();
+                stream.getTracks().forEach(track => track.stop());
+            };
+
+            // Keep only the current drawing and a short look-ahead in memory.
+            function bitmapAt(index) {
+                if (!cache.has(index)) {
+                    cache.set(index, createImageBitmap(frames[index].blob).catch(() => finalBitmap));
+                }
+                return cache.get(index);
             }
-            const track = stream.getVideoTracks()[0];
-            const mimeType = getExportMimeType();
-            const recorder = new MediaRecorder(stream, { mimeType });
-            const chunks = [];
-            recorder.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
-            const recorderPromise = new Promise((resolve, reject) => {
-                recorder.onstop = () => {
-                    if (silentAudio) {
-                        try { silentAudio.cleanup(); } catch (e) {}
+            function releaseBefore(index) {
+                for (const [i, pending] of cache) {
+                    if (i >= index) continue;
+                    pending.then(bitmap => { if (bitmap !== finalBitmap) bitmap.close(); });
+                    cache.delete(i);
+                }
+            }
+
+            try {
+                signal.throwIfAborted();
+                signal.addEventListener('abort', stop, { once: true });
+                if (music) {
+                    const destination = audio.createMediaStreamDestination();
+                    source = audio.createBufferSource();
+                    source.buffer = music;
+                    source.connect(destination);
+                    source.connect(audio.destination);
+                    stream.addTrack(destination.stream.getAudioTracks()[0]);
+                } else {
+                    silent = createSilentAudioTrack();
+                    if (silent) stream.addTrack(silent.track);
+                }
+                const mimeType = getExportMimeType();
+                recorder = new MediaRecorder(stream, { mimeType });
+                const chunks = [];
+                let failure;
+                const finished = new Promise(resolve => {
+                    recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+                    recorder.onerror = e => { failure = e.error || new Error('MediaRecorder error'); resolve(); };
+                    recorder.onstop = resolve;
+                });
+                await bitmapAt(0);
+                signal.throwIfAborted();
+                const last = frames[frames.length - 1];
+                const clock = audio ? () => audio.currentTime : () => performance.now() / 1000;
+                recorder.start(1000);
+                const start = clock();
+                source?.start(start);
+                // Sample the shared clock on every tick. Slow decodes must not extend the film.
+                for (let tick = 0; tick < duration * 30; tick++) {
+                    signal.throwIfAborted();
+                    if (failure) throw failure;
+                    if (audio && audio.state !== 'running') throw new Error('Audio interrupted');
+                    const elapsed = clock() - start;
+                    if (elapsed >= duration) break;
+                    tick = Math.max(tick, Math.floor(elapsed * 30));
+                    const t = tick / 30;
+                    const drawing = t >= drawingStart - 0.25 && t < drawingEnd + 0.25;
+                    let bitmap = finalBitmap, number = frameCount, seconds = last.elapsedTimeSec;
+                    if (drawing) {
+                        const fraction = (t - drawingStart) / (drawingEnd - drawingStart);
+                        const index = Math.min(frames.length - 1, Math.max(0, Math.floor(fraction * frames.length + 1e-7)));
+                        releaseBefore(index);
+                        for (let i = index; i < Math.min(index + 3, frames.length); i++) bitmapAt(i);
+                        bitmap = await bitmapAt(index);
+                        signal.throwIfAborted();
+                        number = frames[index].frameNumber ?? frames[index].id ?? index + 1;
+                        seconds = frames[index].elapsedTimeSec;
                     }
-                    resolve(new Blob(chunks, { type: mimeType }));
-                };
-                recorder.onerror = event => {
-                    if (silentAudio) {
-                        try { silentAudio.cleanup(); } catch (e) {}
-                    }
-                    reject(event.error || new Error('MediaRecorder error'));
-                };
-            });
-            recorder.start(1000);
-            await preciseSleep(100);
-            const totalFrames = Math.ceil(0.5*fps) + Math.ceil(0.25*fps)*4 + frames.length + Math.ceil(2*fps);
-            let emitted = 0;
-            const finalBitmap = await buildFinalFrameBitmap(combinedCanvas);
-            const prefetchCount = 3;
-            let firstFrameBitmap = finalBitmap;
-            let lastFrameBitmap = finalBitmap;
-
-            async function decodeFrameBitmap(frame, fallbackBitmap = finalBitmap) {
-                try {
-                    return await createImageBitmap(frame.blob);
-                } catch (e) {
-                    const frameNumber = frame.frameNumber != null ? frame.frameNumber : (frame.id != null ? frame.id : 'unknown');
-                    console.warn('createImageBitmap failed for frame', frameNumber, e);
-                    return fallbackBitmap;
+                    const fadeCenter = t < drawingStart ? drawingStart - 0.25 : drawingEnd + 0.25;
+                    const alpha = Math.min(1, Math.abs(t - fadeCenter) / 0.25);
+                    const gray = Math.round(240 * alpha);
+                    const background = t < drawingEnd ? '#F0F0F0' : `rgb(${gray}, ${gray}, ${gray})`;
+                    drawExportFrame(ctx, bitmap, canvas.width, canvas.height, number, seconds, alpha, background);
+                    drawPreviewFrameWithDetails(preview, bitmap, number, seconds, alpha, background);
+                    onProgress(100 * t / duration);
+                    await preciseSleep(1000 * (start + (tick + 1) / 30 - clock()));
                 }
+                signal.throwIfAborted();
+                recorder.stop();
+                await finished;
+                if (failure) throw failure;
+                return new Blob(chunks, { type: mimeType });
+            } finally {
+                signal.removeEventListener('abort', stop);
+                stop();
+                silent?.cleanup();
+                releaseBefore(Infinity);
+                finalBitmap.close();
             }
-
-            if (frames.length > 0) {
-                firstFrameBitmap = await decodeFrameBitmap(frames[0], finalBitmap);
-                lastFrameBitmap = await decodeFrameBitmap(frames[frames.length - 1], finalBitmap);
-            }
-
-            const progressStep = 100 / totalFrames;
-            const frameInterval = 1000 / fps;
-            const startTime = performance.now() + 100; // 開始タイミングを少し先にずらす
-            const updateProgress = () => onProgress(Math.round(emitted * progressStep));
-            const lastExportedFrame = frames[frames.length - 1];
-            const lastExportedFrameNumber = lastExportedFrame?.frameNumber != null ? lastExportedFrame.frameNumber : frames.length;
-            const finalElapsedTimeSec = lastExportedFrame?.elapsedTimeSec ?? 0;
-            // 前後の固定フレーム
-            // Prelude: 描画→requestFrame→スケジュール待機 の流れで正確な間隔を目指す
-            for (let i = 0; i < Math.ceil(0.5*fps); i++) {
-                drawExportFrame(exportCtx, finalBitmap, width, height, timelapseFrameCount, finalElapsedTimeSec);
-                if (previewCtx) drawPreviewFrameWithDetails(previewCtx, finalBitmap, timelapseFrameCount, finalElapsedTimeSec);
-                if (track && track.requestFrame) try { track.requestFrame(); } catch(e){}
-                emitted++;
-                updateProgress();
-                await preciseSleep(Math.max(0, startTime + emitted * frameInterval - performance.now()));
-            }
-            await renderFade(exportCtx, finalBitmap, null, 0.25, fps, '#F0F0F0', false, (count) => { emitted += count; updateProgress(); }, timelapseFrameCount, finalElapsedTimeSec, previewCtx, track);
-            await renderFade(exportCtx, null, firstFrameBitmap, 0.25, fps, '#F0F0F0', true, (count) => { emitted += count; updateProgress(); }, 1, frames[0].elapsedTimeSec, previewCtx, track);
-
-            const pendingBitmaps = [];
-            let nextIndex = 0;
-            async function enqueueNextBitmaps() {
-                while (pendingBitmaps.length < prefetchCount && nextIndex < frames.length) {
-                    const frame = frames[nextIndex];
-                    nextIndex += 1;
-                    pendingBitmaps.push((async () => {
-                        const bitmap = await decodeFrameBitmap(frame, finalBitmap);
-                        return { bitmap, frame };
-                    })());
-                }
-            }
-
-            await enqueueNextBitmaps();
-            for (let index = 0; index < frames.length; index++) {
-                const { bitmap, frame } = await pendingBitmaps.shift();
-                const frameNumber = frame.frameNumber != null ? frame.frameNumber : (frame.id != null ? frame.id : index + 1);
-                drawExportFrame(exportCtx, bitmap, width, height, frameNumber, frame.elapsedTimeSec);
-                if (previewCtx) drawPreviewFrameWithDetails(previewCtx, bitmap, frameNumber, frame.elapsedTimeSec);
-                if (track && track.requestFrame) try { track.requestFrame(); } catch(e){}
-                if (bitmap && bitmap !== finalBitmap) {
-                    try { bitmap.close(); } catch (e) {}
-                }
-                emitted++;
-                updateProgress();
-                await preciseSleep(Math.max(0, startTime + emitted * frameInterval - performance.now()));
-                await enqueueNextBitmaps();
-            }
-            await renderFade(exportCtx, lastFrameBitmap, null, 0.25, fps, '#000000', false, (count) => { emitted += count; updateProgress(); }, lastExportedFrameNumber, finalElapsedTimeSec, previewCtx, track);
-            await renderFade(exportCtx, null, finalBitmap, 0.25, fps, '#000000', true, (count) => { emitted += count; updateProgress(); }, timelapseFrameCount, finalElapsedTimeSec, previewCtx, track);
-            for (let i = 0; i < Math.ceil(2*fps); i++) {
-                drawExportFrame(exportCtx, finalBitmap, width, height, timelapseFrameCount, frames[frames.length - 1].elapsedTimeSec);
-                if (previewCtx) drawPreviewFrameWithDetails(previewCtx, finalBitmap, timelapseFrameCount, frames[frames.length - 1].elapsedTimeSec);
-                if (track && track.requestFrame) try { track.requestFrame(); } catch(e){}
-                emitted++;
-                updateProgress();
-                await preciseSleep(Math.max(0, startTime + emitted * frameInterval - performance.now()));
-            }
-            recorder.stop();
-            try { finalBitmap.close(); } catch (e) {}
-            try { if (firstFrameBitmap && firstFrameBitmap !== finalBitmap) firstFrameBitmap.close(); } catch(e){}
-            try { if (lastFrameBitmap && lastFrameBitmap !== finalBitmap) lastFrameBitmap.close(); } catch(e){}
-            return recorderPromise;
         }
 
         function getExportMimeType(){
@@ -424,39 +478,10 @@ const createTimelapse = (() => {
             };
         }
 
-        async function buildFinalFrameBitmap(combinedCanvas){
-            const blob = await new Promise(resolve => combinedCanvas.toBlob(resolve, 'image/png'));
-            return await createImageBitmap(blob);
-        }
-
-        async function renderFade(ctx, fromBitmap, toBitmap, duration, fps, background, fadeIn, progressCallback, frameCount, elapsedTimeSec, previewCtx = null, track = null){
-            const frameTotal = Math.ceil(duration * fps);
-            for (let index = 0; index < frameTotal; index++) {
-                const progress = (index + 1) / frameTotal;
-                ctx.fillStyle = background;
-                ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-                if (previewCtx) {
-                    previewCtx.fillStyle = background;
-                    previewCtx.fillRect(0, 0, previewCtx.canvas.width, previewCtx.canvas.height);
-                }
-                if (fromBitmap && !fadeIn) {
-                    drawExportFrame(ctx, fromBitmap, ctx.canvas.width, ctx.canvas.height, frameCount, elapsedTimeSec, 1 - progress);
-                    if (previewCtx) drawPreviewFrameWithDetails(previewCtx, fromBitmap, frameCount, elapsedTimeSec, 1 - progress);
-                }
-                if (toBitmap && fadeIn) {
-                    drawExportFrame(ctx, toBitmap, ctx.canvas.width, ctx.canvas.height, frameCount, elapsedTimeSec, progress);
-                    if (previewCtx) drawPreviewFrameWithDetails(previewCtx, toBitmap, frameCount, elapsedTimeSec, progress);
-                }
-                if (track && track.requestFrame) try { track.requestFrame(); } catch(e){}
-                await preciseSleep(1000/fps);
-                progressCallback(1);
-            }
-        }
-
-        function drawExportFrame(ctx, bitmap, width, height, frameCount, elapsedTimeSec, alpha = 1){
+        function drawExportFrame(ctx, bitmap, width, height, frameCount, elapsedTimeSec, alpha = 1, background = '#F0F0F0'){
             ctx.save();
             ctx.globalAlpha = 1;
-            ctx.fillStyle = '#F0F0F0';
+            ctx.fillStyle = background;
             ctx.fillRect(0, 0, width, height);
             ctx.globalAlpha = alpha;
             const canvasTop = 120;
@@ -493,7 +518,7 @@ const createTimelapse = (() => {
             ctx.restore();
         }
 
-        function drawPreviewFrameWithDetails(ctx, bitmap, frameCount, elapsedTimeSec, alpha = 1){
+        function drawPreviewFrameWithDetails(ctx, bitmap, frameCount, elapsedTimeSec, alpha = 1, background = '#F0F0F0'){
             if (!ctx || !bitmap) return;
 
             const width = ctx.canvas.width;   // 360
@@ -502,7 +527,7 @@ const createTimelapse = (() => {
 
             ctx.save();
             ctx.globalAlpha = 1;
-            ctx.fillStyle = '#F0F0F0';
+            ctx.fillStyle = background;
             ctx.fillRect(0, 0, width, height);
 
             ctx.globalAlpha = alpha;

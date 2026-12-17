@@ -524,8 +524,54 @@ input[type="checkbox"] {
     border: 0px solid  rgb(18, 18, 21);
     background-color: #fff;
 }
-#timelapse-fps-select {
-    width: 96px;
+#timelapse-dialog-modal .modal-content {
+    --bgm-height: 34px;
+    --bgm-gap: 12px;
+    --bgm-space: calc(var(--bgm-height) + var(--bgm-gap));
+    --extra: 0px;
+    max-width: calc(100vw - 48px);
+    max-height: calc(100dvh - 48px - 2 * var(--bgm-space) + var(--extra));
+    /* Keep the collapsed dialog centered and extend only its bottom edge. */
+    transform: translate(-50%, calc((var(--extra) - 100%) / 2));
+    overflow-y: auto;
+}
+#timelapse-dialog-modal .modal-content:has(#bgm-details:not([hidden])) {
+    --extra: var(--bgm-space);
+}
+#timelapse-preview-container {
+    width: min(100%, clamp(150px, 75dvh - 190px, 360px));
+    height: auto;
+    aspect-ratio: 3 / 4;
+}
+#timelapse-preview-canvas { width: 100%; height: 100%; }
+#timelapse-options, #bgm-details:not([hidden]) {
+    display: grid;
+    grid-template-columns: 82px 82px 50px minmax(0, 1fr);
+    gap: 5px;
+    align-items: center;
+    margin-top: 8px;
+    color: #DDD9E8;
+}
+#timelapse-options .timelapse-text { text-align: center; font-size: 12px; overflow-wrap: anywhere; }
+#bgm-details:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr) 54px 116px var(--bgm-height);
+    margin-top: var(--bgm-gap);
+    font-size: 13px;
+}
+#timelapse-dialog-modal #bgm-details :is(select, input, button) {
+    height: var(--bgm-height);
+    font-size: inherit;
+}
+#bgm-details label { display: flex; align-items: center; gap: 6px; min-width: 0; }
+#timelapse-options > *, #bgm-details > select, #bgm-seed { min-width: 0; width: 100%; }
+#timelapse-options #timelapse-export-button { width: 100%; font-size: 16px; }
+#timelapse-dialog-modal #timelapse-options select { font-size: 14px; text-overflow: ellipsis; }
+#bgm-random { display: grid; place-items: center; padding: 0; }
+#bgm-random img { width: 22px; height: 22px; filter: brightness(0) invert(90%); }
+#bgm-random:hover:enabled { background: #563ACC; }
+#bgm-random:disabled, #bgm-mood:disabled { opacity: .55; }
+#bgm-seed { box-sizing: border-box; padding-left: 6px; }
+#timelapse-dialog-modal select, #bgm-seed, #bgm-random {
     height: 42px;
     border: 0px solid #ddd;
     border-radius: 4px;
