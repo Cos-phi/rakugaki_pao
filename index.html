@@ -6,7 +6,7 @@
     <link rel="icon" href="image/favicon.ico">
     <link rel="apple-touch-icon" sizes="180x180" href="image/apple-touch-icon.png">
     <title>rakugaki_pao</title>
-    <link rel="stylesheet" type="text/css" href="style.css?v=34"> <!--v=の値を変えることで、CSSのキャッシュを破棄して再読み込みしてもらいますわ-->
+    <link rel="stylesheet" type="text/css" href="style.css?v=35"> <!--v=の値を変えることで、CSSのキャッシュを破棄して再読み込みしてもらいますわ-->
 </head>
 <body>
     <div id="app">
@@ -352,6 +352,7 @@
         // 変数の初期化
         let outputFileName = 'rakugaki_pao.png';
         let isDrawing = false;
+        let activePointerId = null;
         let [lastX,lastY] =[0,0];
         let [beforeLastX,beforeLastY] = [0,0];
         let ctxCurrentLayer = ctxBlack;
@@ -491,19 +492,12 @@
         saveButton.addEventListener('click', saveImage);
         shareButton.addEventListener('click', shareImage);
 
-        blackLayer.addEventListener('mousedown', startDrawingMouse);
-        blackLayer.addEventListener('mousemove', drawMouse);
-        blackLayer.addEventListener('mouseup', stopDrawing);
-        blackLayer.addEventListener('mouseout', stopDrawingMouseOut);
-        blackLayer.addEventListener('mousemove', updateCursorMouse);
-        blackLayer.addEventListener('touchstart', startDrawingTouch);
-        blackLayer.addEventListener('touchmove', drawTouch);
-        blackLayer.addEventListener('touchend', stopDrawingTouch);
-        blackLayer.addEventListener('touchcancel', stopDrawingTouch);
-        blackLayer.addEventListener('touchmove', updateCursorTouch);
-        document.addEventListener('mouseup', stopDrawing);
-        document.addEventListener('touchend', stopDrawingTouch);
-        document.addEventListener('touchcancel', stopDrawingTouch);
+        blackLayer.addEventListener('pointerdown', startDrawingPointer);
+        blackLayer.addEventListener('pointermove', moveDrawingPointer);
+        blackLayer.addEventListener('pointerup', endDrawingPointer);
+        blackLayer.addEventListener('pointercancel', endDrawingPointer);
+        blackLayer.addEventListener('lostpointercapture', endDrawingPointer);
+        blackLayer.addEventListener('pointerleave', endDrawingPointer);
 
         undoButton.addEventListener('mousedown', undo);
         toolSizeParamInput.addEventListener('input', changeToolSize);
@@ -756,11 +750,6 @@
             saveLocalstorage();
         }
 
-        function stopDrawingMouseOut(){
-            stopDrawing();
-            setCursorInvisible();
-        }
-        
         function dryStroke() {
             ctxCurrentLayer.globalCompositeOperation = 'source-over';
             ctxCurrentLayer.globalAlpha = ctxCurrentLayer === ctxBlack ? toolOpacity.blackPen : toolOpacity.colorBrush;
@@ -777,45 +766,52 @@
             cursor.style.top = `${y - toolDiameter * 0.5}px`;
         }
 
-        function startDrawingMouse(e) {
-            startDrawing(e.offsetX, e.offsetY);
+        function drawingPoint(e) {
+            if (e.pointerType !== 'touch') return [e.offsetX, e.offsetY];
+            const rect = blackLayer.getBoundingClientRect();
+            return [e.clientX - rect.left, e.clientY - rect.top];
         }
 
-        function drawMouse(e) {
-            draw(e.offsetX, e.offsetY);
-        }
-            
-        function updateCursorMouse(e) {
-            updateCursor(e.offsetX, e.offsetY);
-        }
-
-        function touchToOffsetXY(e) {
-            const target = e.touches[0].target;
-            const r = target.getBoundingClientRect();
-            return [e.touches[0].clientX - r.left, e.touches[0].clientY - r.top];
+        function startDrawingPointer(e) {
+            if (activePointerId !== null) return;
+            blackLayer.setPointerCapture(e.pointerId);
+            activePointerId = e.pointerId;
+            startDrawing(...drawingPoint(e));
         }
 
-        function startDrawingTouch(e) {
-            e.preventDefault();
-            startDrawing(...touchToOffsetXY(e));
+        function moveDrawingPointer(e) {
+            if (activePointerId === null) {
+                if (e.pointerType !== 'touch') updateCursor(e.offsetX, e.offsetY);
+                return;
+            }
+            if (e.pointerId !== activePointerId) return;
+
+            // キャプチャ中は pointerleave が発生しないため、指以外は領域外で描画を終了する。
+            if (e.pointerType !== 'touch') {
+                const rect = blackLayer.getBoundingClientRect();
+                if (e.clientX < rect.left || e.clientX >= rect.right ||
+                    e.clientY < rect.top || e.clientY >= rect.bottom) {
+                    blackLayer.releasePointerCapture(e.pointerId);
+                    endDrawingPointer(e);
+                    return;
+                }
+            }
+            const [x, y] = drawingPoint(e);
+            draw(x, y);
+            updateCursor(x, y);
         }
 
-        function drawTouch(e) {
-            e.preventDefault();
-            draw(...touchToOffsetXY(e));
-        }
-        
-        function stopDrawingTouch() {
+        function endDrawingPointer(e) {
+            if (activePointerId === null) {
+                if (e.type === 'pointerleave' && e.pointerType !== 'touch') setCursorInvisible();
+                return;
+            }
+            if (e.pointerId !== activePointerId) return;
+            activePointerId = null;
+            if (e.type !== 'pointerup' || e.pointerType === 'touch') setCursorInvisible();
             stopDrawing();
-            setCursorInvisible();
         }
-            
-        function updateCursorTouch(e) {
-            e.preventDefault();
-            updateCursor(...touchToOffsetXY(e));
-        }
-        
-        // ローカルストレージへの絵の保存・読込に関する関数
+
         function saveLocalstorage() {
             saveLayeronlocalstorage(localstorageKeyBlack,blackLayer);    
             saveLayeronlocalstorage(localstorageKeyColor,colorLayer);    
