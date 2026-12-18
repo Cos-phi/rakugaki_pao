@@ -492,6 +492,7 @@
         saveButton.addEventListener('click', saveImage);
         shareButton.addEventListener('click', shareImage);
 
+        blackLayer.addEventListener('contextmenu', e => e.preventDefault());
         blackLayer.addEventListener('pointerdown', startDrawingPointer);
         blackLayer.addEventListener('pointermove', moveDrawingPointer);
         blackLayer.addEventListener('pointerup', endDrawingPointer);
