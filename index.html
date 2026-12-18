@@ -6,7 +6,7 @@
     <link rel="icon" href="image/favicon.ico">
     <link rel="apple-touch-icon" sizes="180x180" href="image/apple-touch-icon.png">
     <title>rakugaki_pao</title>
-    <link rel="stylesheet" type="text/css" href="style.css?v=35"> <!--v=の値を変えることで、CSSのキャッシュを破棄して再読み込みしてもらいますわ-->
+    <link rel="stylesheet" type="text/css" href="style.css?v=36"> <!--v=の値を変えることで、CSSのキャッシュを破棄して再読み込みしてもらいますわ-->
 </head>
 <body>
     <div id="app">
@@ -49,6 +49,7 @@
             <canvas id="active-stroke-layer" class="rakugaki_canvas"></canvas>
             <canvas id="black-layer" class="rakugaki_canvas"></canvas>
             <div id="cursor"></div>
+            <div id="eyedropper-preview" hidden></div>
         </div>
 
         <div id="controls_bottom">  
@@ -352,7 +353,11 @@
         // 変数の初期化
         let outputFileName = 'rakugaki_pao.png';
         let isDrawing = false;
-        let activePointerId = null;
+        const eyedropperPreview = document.getElementById('eyedropper-preview');
+        const eyedropperDelay = 800;
+        const ringDelay = 500;
+        const eyedropperTolerance = 2;
+        let gesture = null;
         let [lastX,lastY] =[0,0];
         let [beforeLastX,beforeLastY] = [0,0];
         let ctxCurrentLayer = ctxBlack;
@@ -666,7 +671,6 @@
                 onFirstStrokeDetected();
             }
             saveState();
-            stipple(x,y);
         }
 
         function draw(x, y) {
@@ -767,25 +771,65 @@
             cursor.style.top = `${y - toolDiameter * 0.5}px`;
         }
 
-        function drawingPoint(e) {
-            if (e.pointerType !== 'touch') return [e.offsetX, e.offsetY];
-            const rect = blackLayer.getBoundingClientRect();
-            return [e.clientX - rect.left, e.clientY - rect.top];
+        function positionSample(x, y) {
+            eyedropperPreview.style.left = x + 'px';
+            eyedropperPreview.style.top = y + 'px';
+        }
+
+        function previewSample(x, y) {
+            const px = Math.max(0, Math.min(blackLayer.width - 1, Math.floor(x)));
+            const py = Math.max(0, Math.min(blackLayer.height - 1, Math.floor(y)));
+            const [r, g, b] = ctxCombined.getImageData(px, py, 1, 1).data;
+            gesture.color = '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
+            eyedropperPreview.style.backgroundColor = gesture.color;
+            positionSample(x, y);
+        }
+
+        function selectSample(color) {
+            if (color === blackPenColor.toLowerCase()) {
+                selectBlackPen();
+            } else {
+                colorPalette.value = color;
+                inputColorPalette();
+            }
         }
 
         function startDrawingPointer(e) {
-            if (activePointerId !== null) return;
+            if (gesture) return;
             blackLayer.setPointerCapture(e.pointerId);
-            activePointerId = e.pointerId;
-            startDrawing(...drawingPoint(e));
+            const {pointerId, offsetX: x, offsetY: y} = e;
+            gesture = {pointerId, x, y, sampleX: x, sampleY: y, color: null};
+            gesture.ringTimer = setTimeout(() => {
+                cursor.hidden = true;
+                positionSample(gesture.sampleX, gesture.sampleY);
+                eyedropperPreview.style.backgroundColor = 'transparent';
+                eyedropperPreview.hidden = false;
+                gesture.ring = eyedropperPreview.animate([
+                    {width: '0px', height: '0px'},
+                    {}
+                ], eyedropperDelay - ringDelay);
+            }, ringDelay);
+            gesture.timer = setTimeout(() => {
+                combineCanvas();
+                gesture.ring?.cancel();
+                previewSample(gesture.sampleX, gesture.sampleY);
+            }, eyedropperDelay);
+        }
+
+        function dismissEyedropper() {
+            clearTimeout(gesture.ringTimer);
+            clearTimeout(gesture.timer);
+            gesture.ring?.cancel();
+            eyedropperPreview.hidden = true;
+            cursor.hidden = false;
         }
 
         function moveDrawingPointer(e) {
-            if (activePointerId === null) {
+            if (!gesture) {
                 if (e.pointerType !== 'touch') updateCursor(e.offsetX, e.offsetY);
                 return;
             }
-            if (e.pointerId !== activePointerId) return;
+            if (e.pointerId !== gesture.pointerId) return;
 
             // キャプチャ中は pointerleave が発生しないため、指以外は領域外で描画を終了する。
             if (e.pointerType !== 'touch') {
@@ -797,20 +841,46 @@
                     return;
                 }
             }
-            const [x, y] = drawingPoint(e);
+            const {offsetX: x, offsetY: y} = e;
+            if (gesture.color !== null) {
+                previewSample(x, y);
+                return;
+            }
+            if (!isDrawing) {
+                if (Math.hypot(x - gesture.x, y - gesture.y) <= eyedropperTolerance) {
+                    gesture.sampleX = x;
+                    gesture.sampleY = y;
+                    positionSample(x, y);
+                    return;
+                }
+                dismissEyedropper();
+                startDrawing(gesture.x, gesture.y);
+            }
             draw(x, y);
             updateCursor(x, y);
         }
 
         function endDrawingPointer(e) {
-            if (activePointerId === null) {
+            if (!gesture) {
                 if (e.type === 'pointerleave' && e.pointerType !== 'touch') setCursorInvisible();
                 return;
             }
-            if (e.pointerId !== activePointerId) return;
-            activePointerId = null;
+            if (e.pointerId !== gesture.pointerId) return;
+            const {x, y, color} = gesture;
+            dismissEyedropper();
+            gesture = null;
+            if (color !== null) {
+                if (e.type === 'pointerup') {
+                    selectSample(color);
+                    updateCursor(e.offsetX, e.offsetY);
+                }
+            } else if (!isDrawing && e.type === 'pointerup') {
+                startDrawing(x, y);
+                stipple(x, y);
+                updateCursor(x, y);
+            }
             if (e.type !== 'pointerup' || e.pointerType === 'touch') setCursorInvisible();
-            stopDrawing();
+            if (isDrawing) stopDrawing();
         }
 
         function saveLocalstorage() {

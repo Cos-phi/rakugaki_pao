@@ -41,6 +41,16 @@ canvas {
 #black-layer {
     touch-action: none;
 }
+#eyedropper-preview {
+    position: absolute;
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+    width: 36px;
+    height: 36px;
+    border: 2px solid white;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px #36364a, 0 2px 5px #0005;
+}
 #cursor {
     position: absolute;
     pointer-events: none;
