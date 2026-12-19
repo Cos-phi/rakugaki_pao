@@ -116,12 +116,21 @@ const PaletteImage = (() => {
         }
         const candidates = [...bins.values()].map(({ sum, count }) => {
             const rgb = sum.reduce((v, channel) => v * 256 + Math.round(channel / count), 0);
-            return { color: hex(rgb), lab: hexToOklab(hex(rgb)), count, distance: Infinity };
+            const color = hex(rgb);
+            const lab = hexToOklab(color);
+            const [lightness, a, b] = lab;
+            // 小面積の鮮やかな色も拾い、黒に近い影の優先度を下げる。
+            // 重みには下限を設け、夜景や白黒写真でも色を選べるようにする。
+            const chroma = Math.hypot(a, b);
+            const vividness = 1 + 2 * Math.min(1, chroma / 0.16);
+            const brightness = 0.1 + 0.9 * Math.min(1, lightness / 0.45) ** 2;
+            const weight = Math.cbrt(count) * vividness * brightness;
+            return { color, lab, weight, distance: Infinity };
         });
-        // 最初は最多色。以降は面積と、選択済みの色からの最短距離を考慮。
+        // 2色目以降は、選択済みの色と見分けやすい候補を優先する。
         const colors = [];
         while (candidates.length && colors.length < 8) {
-            const score = c => Math.sqrt(c.count) * Math.min(1, c.distance);
+            const score = c => c.weight * Math.min(1, c.distance);
             const best = candidates.reduce((a, b) => score(a) >= score(b) ? a : b);
             colors.push(best.color);
             candidates.splice(candidates.indexOf(best), 1);
