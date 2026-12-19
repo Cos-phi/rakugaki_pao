@@ -18,6 +18,8 @@ const createTimelapse = (() => {
         const video = createVideoExporter(formatDrawingStatusLabel);
         let timelapseFrameCount = 0;
 
+        const bgmToggle = document.getElementById('bgm-toggle');
+        let bgmEnabled = false;
         const mood = document.getElementById('bgm-mood');
         const details = document.getElementById('bgm-details');
         const character = document.getElementById('bgm-character');
@@ -33,14 +35,19 @@ const createTimelapse = (() => {
             seed.value = next === Number(seed.value) ? (next === 999999 ? 100000 : next + 1) : next;
         }
 
-        function changeRandomly(select, first = 0) {
-            const choices = select.length - first;
+        function changeRandomly(select) {
+            const choices = select.length;
             const offset = 1 + Math.floor(Math.random() * (choices - 1));
-            select.selectedIndex = first + (select.selectedIndex - first + offset) % choices;
+            select.selectedIndex = (select.selectedIndex + offset) % choices;
         }
 
         function initialize() {
             const labels = currentTranslations.bgmLabels;
+            mood.setAttribute('aria-label', labels[3]);
+            bgmToggle.addEventListener('click', () => {
+                bgmEnabled = !bgmEnabled;
+                discard();
+            });
             character.setAttribute('aria-label', labels[0]);
             key.setAttribute('aria-label', labels[1]);
             random.title = labels[2];
@@ -56,7 +63,7 @@ const createTimelapse = (() => {
             key.selectedIndex = Math.floor(Math.random() * key.length);
             randomizeSeed();
             random.addEventListener('click', () => {
-                changeRandomly(mood, 1); // Keep No BGM out of the roulette.
+                changeRandomly(mood);
                 changeRandomly(character);
                 changeRandomly(key);
                 randomizeSeed();
@@ -183,10 +190,12 @@ const createTimelapse = (() => {
         function updateControls() {
             const busy = !!recording;
             const fixedFps = timelapseFpsSelect.value === '30fps';
-            if (fixedFps) mood.value = '';
-            details.hidden = !mood.value;
+            if (fixedFps) bgmEnabled = false;
+            bgmToggle.textContent = bgmEnabled ? '♫ ON' : '♫ OFF';
+            bgmToggle.setAttribute('aria-pressed', String(bgmEnabled));
+            details.hidden = !bgmEnabled;
             for (const control of controls) control.disabled = busy;
-            mood.disabled = busy || fixedFps;
+            bgmToggle.disabled = busy || fixedFps;
             timelapseProgressLine.style.visibility = busy ? 'visible' : 'hidden';
             timelapseExportButton.disabled = busy || !timelapseFrameCount;
             timelapseExportButton.textContent = busy ? currentTranslations.exportTimelapseButtonLabelGenerating
@@ -209,8 +218,8 @@ const createTimelapse = (() => {
                 closeDialog();
                 return;
             }
-            if (mood.value && !seed.reportValidity()) return;
-            const settings = mood.value ? {
+            if (bgmEnabled && !seed.reportValidity()) return;
+            const settings = bgmEnabled ? {
                 mood: mood.value, character: character.value, key: key.value, seed: Number(seed.value)
             } : null;
             const mode = parseTimelapseExportMode();

@@ -483,6 +483,7 @@ input[type="checkbox"] {
     background-color: rgb(41, 41, 56);
     filter: grayscale();
 }
+#bgm-toggle[aria-pressed="true"],
 #is-sensitive-checkbox:checked + .checkbox-label,
 #add-url-checkbox:checked + .checkbox-label,
 #add-drawing-status-checkbox:checked + .checkbox-label {
@@ -567,8 +568,16 @@ input[type="checkbox"] {
     color: #DDD9E8;
 }
 #timelapse-options .timelapse-text { text-align: center; font-size: 12px; overflow-wrap: anywhere; }
+#bgm-toggle {
+    margin: 0;
+    height: 42px;
+    color: #DDD9E8;
+    font-size: 14px;
+    font-weight: bold;
+}
 #bgm-details:not([hidden]) {
-    grid-template-columns: minmax(0, 1fr) 54px 116px var(--bgm-height);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) 44px 90px var(--bgm-height);
+    gap: 3px;
     margin-top: var(--bgm-gap);
     font-size: 13px;
 }
@@ -576,15 +585,17 @@ input[type="checkbox"] {
     height: var(--bgm-height);
     font-size: inherit;
 }
-#bgm-details label { display: flex; align-items: center; gap: 6px; min-width: 0; }
+#bgm-details label { display: flex; align-items: center; gap: 3px; min-width: 0; font-size: 12px; }
+#timelapse-dialog-modal #bgm-details select { font-size: 12px; }
+#bgm-details select { text-overflow: ellipsis; padding: 0; }
 #timelapse-options > *, #bgm-details > select, #bgm-seed { min-width: 0; width: 100%; }
 #timelapse-options #timelapse-export-button { width: 100%; font-size: 16px; }
 #timelapse-dialog-modal #timelapse-options select { font-size: 14px; text-overflow: ellipsis; }
 #bgm-random { display: grid; place-items: center; padding: 0; }
 #bgm-random img { width: 22px; height: 22px; filter: brightness(0) invert(90%); }
 #bgm-random:hover:enabled { background: #563ACC; }
-#bgm-random:disabled, #bgm-mood:disabled { opacity: .55; }
-#bgm-seed { box-sizing: border-box; padding-left: 6px; }
+#bgm-random:disabled, #bgm-toggle:disabled, #bgm-mood:disabled { opacity: .55; cursor: default; }
+#bgm-seed { box-sizing: border-box; padding: 0 2px; text-align: center; }
 #timelapse-dialog-modal select, #bgm-seed, #bgm-random {
     height: 42px;
     border: 0px solid #ddd;

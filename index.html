@@ -6,7 +6,7 @@
     <link rel="icon" href="image/favicon.ico">
     <link rel="apple-touch-icon" sizes="180x180" href="image/apple-touch-icon.png">
     <title>rakugaki_pao</title>
-    <link rel="stylesheet" type="text/css" href="style.css?v=37"> <!--v=の値を変えることで、CSSのキャッシュを破棄して再読み込みしてもらいますわ-->
+    <link rel="stylesheet" type="text/css" href="style.css?v=38"> <!--v=の値を変えることで、CSSのキャッシュを破棄して再読み込みしてもらいますわ-->
 </head>
 <body>
     <div id="app">
@@ -141,7 +141,7 @@
                 <progress id="timelapse-progress-bar" value="0" max="100" style="width:100%;"></progress>
             </div>
             <div id="timelapse-options">
-                <select id="bgm-mood" aria-label="BGM"><option value="">No BGM</option></select>
+                <button type="button" id="bgm-toggle" class="checkbox-label" aria-label="BGM" aria-pressed="false" aria-controls="bgm-details">♫ OFF</button>
                 <select id="timelapse-fps-select">
                     <option value="15sec" selected>⏱ 15 sec</option>
                     <option value="30sec">⏱ 30 sec</option>
@@ -152,6 +152,7 @@
                 <button id="timelapse-export-button" class="submit-button">Export</button>
             </div>
             <div id="bgm-details" hidden>
+                <select id="bgm-mood"></select>
                 <select id="bgm-character"></select>
                 <select id="bgm-key"></select>
                 <label>Seed <input id="bgm-seed" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{1,6}" required></label>
@@ -428,7 +429,7 @@
                 exportTimelapseButton: "タイムラプスを再生して録画",
                 bgmMoods: ["♪ 柔らか", "♪ 軽快", "♪ 不思議", "♪ レトロ", "♪ 切ない", "♪ きらきら", "♪ おどけ", "♪ 和風", "♪ ジャズ", "♪ 疾走"],
                 bgmCharacters: ["ぴょこぴょこ", "ころころ", "ぽつぽつ", "ふわふわ"],
-                bgmLabels: ["曲の性格", "調性", "雰囲気・リズム・調性・Seedをランダムに変更"],
+                bgmLabels: ["曲の性格", "調性", "雰囲気・リズム・調性・Seedをランダムに変更", "曲の雰囲気"],
                 exportTimelapseButtonLabelGenerating: "作成中...",
                 saveVideo: "動画を保存",
                 messages: {
@@ -475,7 +476,7 @@
                 exportTimelapseButton: "Preview and record timelapse",
                 bgmMoods: ["Soft and calm", "Light and playful", "Quiet and mysterious", "Retro electronic", "Bittersweet", "Sparkling", "Quirky", "Japanese", "Jazz", "Rush"],
                 bgmCharacters: ["Bouncy", "Rolling", "Sparse", "Floaty"],
-                bgmLabels: ["Character", "Key", "Randomize mood, rhythm, key and seed"],
+                bgmLabels: ["Character", "Key", "Randomize mood, rhythm, key and seed", "Mood"],
                 exportTimelapseButtonLabelGenerating: "Generating...",
                 saveVideo: "Save Video",
                 messages: {
@@ -1861,7 +1862,7 @@
         });
     </script>
     <script src="bgmgenerator.js?v=3"></script>
-    <script src="timelapse.js?v=6"></script>
+    <script src="timelapse.js?v=8"></script>
     <script>initializeTimelapse();</script>
     <script src="palette/palette-image.js?v=3"></script>
     <script src="palette/editor.js?v=3"></script>
