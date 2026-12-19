@@ -814,8 +814,10 @@ function createPaletteEditor(host, { onApply, onCancel, embedded = false }) {
     function showImportedImage(image) {
         // 抽出対象の全体が見えるよう、縦横比を保って中央に収める。
         const { width, height } = previewCanvas;
-        const scale = Math.min(width / image.naturalWidth, height / image.naturalHeight);
-        const w = image.naturalWidth * scale, h = image.naturalHeight * scale;
+        const sourceWidth = image.naturalWidth ?? image.width;
+        const sourceHeight = image.naturalHeight ?? image.height;
+        const scale = Math.min(width / sourceWidth, height / sourceHeight);
+        const w = sourceWidth * scale, h = sourceHeight * scale;
         previewCtx.clearRect(0, 0, width, height);
         previewCtx.drawImage(image, (width - w) / 2, (height - h) / 2, w, h);
         showingImport = true;

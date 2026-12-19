@@ -139,9 +139,12 @@ function setupPaletteCamera({ root, localize, apply, camera, capture, extractCol
         shot.textContent = localize('撮り直す', 'Retake');
     });
     confirm.addEventListener('click', () => {
-        const selected = colors;
-        close();
-        apply({ colors: selected });
+        // close() が静止画を消去する前にプレビューへ転写する。
+        try {
+            apply({ colors }, still);
+        } finally {
+            close();
+        }
     });
     cancel.addEventListener('click', close);
     root.addEventListener('keydown', event => {
