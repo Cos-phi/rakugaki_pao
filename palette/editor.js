@@ -696,8 +696,8 @@ function createPaletteEditor(host, { onApply, onCancel, embedded = false }) {
                     changeableColor = colorInput.value;
                 } else {
                     paletteColors[idx] = colorInput.value;
-                    drawPreview();
                 }
+                drawPreview();
             });
             colorInput.addEventListener('change', () => {
                 colors[idx] = colorInput.value;
@@ -753,6 +753,10 @@ function createPaletteEditor(host, { onApply, onCancel, embedded = false }) {
         });
     }
 
+    function currentPaletteString() {
+        return `${blackPenColor},${backgroundColor}|${paletteColors.join(',')}|${changeableColor}`;
+    }
+
     let previousColorCount;
     // 出力更新
     function updateAll(previous = null) {
@@ -765,7 +769,7 @@ function createPaletteEditor(host, { onApply, onCancel, embedded = false }) {
         }
         previousColorCount = count;
         renderPaletteColors();
-        paletteStr = `${blackPenColor},${backgroundColor}|${paletteColors.join(',')}|${changeableColor}`;
+        paletteStr = currentPaletteString();
         updatePaletteUrlPreview();
         if (previous && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
             revealColors(previous);
@@ -809,7 +813,7 @@ function createPaletteEditor(host, { onApply, onCancel, embedded = false }) {
     // --- Preview rendering ---
     const previewCanvas = root.getElementById('previewCanvas');
     const previewCtx = previewCanvas ? previewCanvas.getContext('2d') : null;
-    let showingImport = false;
+    let importedPalette = null;
 
     function showImportedImage(image) {
         // 抽出対象の全体が見えるよう、縦横比を保って中央に収める。
@@ -820,19 +824,14 @@ function createPaletteEditor(host, { onApply, onCancel, embedded = false }) {
         const w = sourceWidth * scale, h = sourceHeight * scale;
         previewCtx.clearRect(0, 0, width, height);
         previewCtx.drawImage(image, (width - w) / 2, (height - h) / 2, w, h);
-        showingImport = true;
+        importedPalette = paletteStr.toLowerCase();
     }
 
-    function restorePreview() {
-        if (!showingImport) return;
-        showingImport = false;
+    host.addEventListener('paletteclose', () => {
+        if (!importedPalette) return;
+        importedPalette = null;
         drawPreview();
-    }
-
-    for (const event of ['pointerdown', 'click', 'keydown', 'input']) {
-        root.addEventListener(event, restorePreview, true);
-    }
-    host.addEventListener('paletteclose', restorePreview);
+    });
     const previewImagePaths = [
         'palette_color1.png','palette_color2.png','palette_color3.png','palette_color4.png','palette_color5.png','palette_color6.png','palette_color7.png'
     ];
@@ -871,7 +870,10 @@ function createPaletteEditor(host, { onApply, onCancel, embedded = false }) {
     }
 
     function drawPreview(){
-        if(showingImport || !previewCtx || !paletteColors) return;
+        if (!previewCtx || !paletteColors) return;
+        // 色の入力中は保存用の paletteStr がまだ更新されていない。
+        if (importedPalette && currentPaletteString().toLowerCase() === importedPalette) return;
+        importedPalette = null;
         // clear and fill background
         previewCtx.clearRect(0,0,previewCanvas.width,previewCanvas.height);
         previewCtx.fillStyle = backgroundColor;
