@@ -505,14 +505,23 @@
         blackLayer.addEventListener('lostpointercapture', endDrawingPointer);
         blackLayer.addEventListener('pointerleave', endDrawingPointer);
 
-        undoButton.addEventListener('mousedown', undo);
+        // よく使うボタンは押した時点で確定し、キャンバス操作中の別入力は無視する。
+        function bindImmediateButton(button, action) {
+            button.addEventListener('pointerdown', e => {
+                if (e.button !== 0 || !e.isPrimary || gesture !== null) return;
+                action();
+            });
+        }
+
+        bindImmediateButton(undoButton, undo);
         toolSizeParamInput.addEventListener('input', changeToolSize);
-        blackPenButton.addEventListener('mousedown', selectBlackPen);
-        blackEraser.addEventListener('mousedown', selectBlackEraser);
+        bindImmediateButton(blackPenButton, selectBlackPen);
+        bindImmediateButton(blackEraser, selectBlackEraser);
         createColorBrushButtons();
         createChangeableColorBrushButton();
+        bindImmediateButton(changeableColorBrushButton, selectChangeableColorBrushButton);
         colorPalette.addEventListener('input', inputColorPalette, false);
-        colorEraser.addEventListener('mousedown', selectColorEraser);
+        bindImmediateButton(colorEraser, selectColorEraser);
         opacityInput.addEventListener('input', inputOpacity);
 
         authButton.addEventListener('click', openDestinationServerSettingDialog); 
@@ -1291,7 +1300,7 @@
                 button.style.backgroundColor = color;
                 button.style.boxShadow = `inset 0 0 0 4px ${color}`;
                 button.dataset.color = color;  // データ属性を追加
-                button.addEventListener('mousedown', () => {
+                bindImmediateButton(button, () => {
                     isEraser = false;
                     setColor(color);
                     updateToolsState();
@@ -1306,7 +1315,6 @@
             changeableColorBrushButton.style.boxShadow = `inset 0 0 0 4px ${curPaletteColor}`;
             changeableColorBrushButton.dataset.color = curPaletteColor;
             colorBrushButtonsContainer.appendChild(changeableColorBrushButton);
-            changeableColorBrushButton.addEventListener('mousedown', selectChangeableColorBrushButton);
         }
         
         // ツールサイズ変更に関する関数
