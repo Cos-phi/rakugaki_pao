@@ -8,7 +8,7 @@ function createPaletteEditor(host, { onApply, onCancel, embedded = false }) {
     const root = host.attachShadow({ mode: 'open' });
     root.innerHTML = `
     <link rel="stylesheet" href="${new URL('../style.css?v=28', paletteEditorURL)}">
-    <link rel="stylesheet" href="${new URL('editor.css?v=4', paletteEditorURL)}">
+    <link rel="stylesheet" href="${new URL('editor.css?v=5', paletteEditorURL)}">
     <div id="app">
         <div id="controls-top">
             <div class="top-left-buttons">
@@ -30,6 +30,8 @@ function createPaletteEditor(host, { onApply, onCancel, embedded = false }) {
 
             <div class="preview-container">
                 <canvas id="previewCanvas" width="360" height="360" aria-label="Palette Preview"></canvas>
+                <video id="cameraVideo" muted playsinline hidden></video>
+                <canvas id="cameraStill" width="360" height="360" hidden></canvas>
             </div>
 
             <div class="palette-row" style="display: none;">
@@ -40,6 +42,14 @@ function createPaletteEditor(host, { onApply, onCancel, embedded = false }) {
 
             <div class="palette-row">
                 <div id="paletteColors" class="color-list"></div>
+                <div id="cameraPanel" hidden>
+                    <div id="cameraColors" class="color-list"></div>
+                    <div id="cameraActions">
+                        <button id="cameraCancel" type="button"></button>
+                        <button id="cameraShot" type="button"></button>
+                        <button id="cameraConfirm" type="button" hidden></button>
+                    </div>
+                </div>
             </div>
 
 
@@ -56,6 +66,10 @@ function createPaletteEditor(host, { onApply, onCancel, embedded = false }) {
                     <img src="${images}open.svg" width="24" height="24" alt="">
                 </button>
                 <input type="file" id="paletteFile" accept="image/*" hidden>
+                <button type="button" id="openCamera">
+                    <img src="${images}camera.svg" width="24" height="24" alt="">
+                </button>
+                <input type="file" id="cameraFile" accept="image/*" capture="environment" hidden>
                 <button id="applyRakugakiPaoBtn">▶ Start with this palette</button>
             </div>
 

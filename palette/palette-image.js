@@ -144,6 +144,10 @@ const PaletteImage = (() => {
         const download = root.getElementById('downloadPalette');
         const open = root.getElementById('openPalette');
         const input = root.getElementById('paletteFile');
+        const camera = root.getElementById('openCamera');
+        const capture = root.getElementById('cameraFile');
+        setupPaletteCamera({ root, localize, apply, camera, capture,
+            extractColors: data => representativeColors(data, hexToOklab), hexToOklab });
         download.title = localize('パレットをPNGで保存', 'Download palette as PNG');
         open.title = localize('画像から配色を読み込む', 'Import colors from an image');
         for (const button of [download, open]) button.setAttribute('aria-label', button.title);
@@ -154,11 +158,13 @@ const PaletteImage = (() => {
             link.click();
         });
         open.addEventListener('click', () => input.click());
-        input.addEventListener('change', async () => {
+        input.addEventListener('change', importFile);
+        capture.addEventListener('change', importFile);
+        async function importFile({ target: input }) {
             const file = input.files[0];
             if (!file) return;
             input.value = '';
-            open.disabled = true;
+            open.disabled = camera.disabled = true;
             const url = URL.createObjectURL(file);
             try {
                 const image = new Image();
@@ -174,9 +180,9 @@ const PaletteImage = (() => {
                 alert(localize('画像を読み込めませんでした。', 'Could not load the image.'));
             } finally {
                 URL.revokeObjectURL(url);
-                open.disabled = false;
+                open.disabled = camera.disabled = false;
             }
-        });
+        }
     }
 
     return { setup };

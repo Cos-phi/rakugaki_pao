@@ -91,9 +91,12 @@ button.palette-preview-div.three-columns {
     justify-content:center;
     margin-bottom:16px;
 }
-#previewCanvas {
+#previewCanvas, #cameraVideo, #cameraStill {
     width: 360px;
     height: 360px;
+    object-fit: cover;
+}
+#previewCanvas {
     border: 0px outset #36364A;
     background: transparent;
     image-rendering: pixelated;
@@ -106,7 +109,7 @@ button.palette-preview-div.three-columns {
     background: none;
     cursor: pointer;
 }
-#copyPaletteUrlBtn:hover, #downloadPalette:hover, #openPalette:hover {
+#copyPaletteUrlBtn:hover, #downloadPalette:hover, #openPalette:hover, #openCamera:hover {
     background-color: #E0E0E0;
 }
 #copyPaletteUrlBtn:active, #copyRandomUrl:active, #downloadPalette:active {
@@ -149,7 +152,8 @@ button.palette-preview-div.three-columns {
 #randomPaletteBtn { width: 48px; border-radius: 3px 0 0 3px; }
 #randomSettingsBtn { width: 32px; border-left: 1px solid #36364A55; border-radius: 0 3px 3px 0; }
 .random-controls button:hover { background: #E0E0E0; }
-#openPalette {
+#openPalette, #openCamera {
+    cursor: pointer;
     display: grid;
     place-items: center;
     width: 42px;
@@ -160,6 +164,49 @@ button.palette-preview-div.three-columns {
     border: 1px solid currentColor;
     border-radius: 4px;
 }
+#cameraColors {
+    height: 64px;
+    gap: 8px;
+    justify-content: center;
+    align-items: center;
+}
+#cameraColors span {
+    flex: 1;
+    max-width: 64px;
+    height: 100%;
+    border-radius: 4px;
+    border: 1px solid #36364a55;
+    transition: background-color 120ms;
+}
+#cameraPanel.frozen span { transition: none; }
+#cameraActions {
+    display: flex;
+    justify-content: center;
+    gap: 16px;
+    margin-top: 24px;
+}
+#cameraActions button {
+    min-width: 112px;
+    height: 48px;
+    border-radius: 4px;
+    background: transparent;
+    color: #36364A;
+    border: 1px solid currentColor;
+    font-size: 16px;
+    cursor: pointer;
+}
+#cameraActions #cameraShot, #cameraActions #cameraConfirm {
+    background: #6364ff;
+    color: white;
+    font-weight: bold;
+}
+#cameraActions button:disabled { opacity: .5; }
+#app.camera-active #paletteeditor-content > .output-row,
+#app.camera-active .top-right-buttons { visibility: hidden; }
+#app.camera-active #paletteSetListContainer { opacity: .45; }
+#app.camera-active #paletteColors { visibility: hidden; }
+#app.camera-active .palette-row { position: relative; }
+#cameraPanel { position: absolute; inset: 24px; }
 #randomUrl {
     margin-left: auto;
     margin-right: 0;
