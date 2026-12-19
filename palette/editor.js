@@ -809,6 +809,28 @@ function createPaletteEditor(host, { onApply, onCancel, embedded = false }) {
     // --- Preview rendering ---
     const previewCanvas = root.getElementById('previewCanvas');
     const previewCtx = previewCanvas ? previewCanvas.getContext('2d') : null;
+    let showingImport = false;
+
+    function showImportedImage(image) {
+        // 抽出対象の全体が見えるよう、縦横比を保って中央に収める。
+        const { width, height } = previewCanvas;
+        const scale = Math.min(width / image.naturalWidth, height / image.naturalHeight);
+        const w = image.naturalWidth * scale, h = image.naturalHeight * scale;
+        previewCtx.clearRect(0, 0, width, height);
+        previewCtx.drawImage(image, (width - w) / 2, (height - h) / 2, w, h);
+        showingImport = true;
+    }
+
+    function restorePreview() {
+        if (!showingImport) return;
+        showingImport = false;
+        drawPreview();
+    }
+
+    for (const event of ['pointerdown', 'click', 'keydown', 'input']) {
+        root.addEventListener(event, restorePreview, true);
+    }
+    host.addEventListener('paletteclose', restorePreview);
     const previewImagePaths = [
         'palette_color1.png','palette_color2.png','palette_color3.png','palette_color4.png','palette_color5.png','palette_color6.png','palette_color7.png'
     ];
@@ -847,7 +869,7 @@ function createPaletteEditor(host, { onApply, onCancel, embedded = false }) {
     }
 
     function drawPreview(){
-        if(!previewCtx || !paletteColors) return;
+        if(showingImport || !previewCtx || !paletteColors) return;
         // clear and fill background
         previewCtx.clearRect(0,0,previewCanvas.width,previewCanvas.height);
         previewCtx.fillStyle = backgroundColor;
@@ -873,13 +895,14 @@ function createPaletteEditor(host, { onApply, onCancel, embedded = false }) {
         root,
         localize, hexToOklab,
         current: () => ({ pen: blackPenColor, background: backgroundColor, colors: [...paletteColors, changeableColor] }),
-        apply({ pen, background, colors }) {
+        apply({ pen, background, colors }, image) {
             if (pen) blackPenColor = pen;
             if (background) backgroundColor = background;
             paletteColors = colors.slice(0, -1);
             changeableColor = colors[colors.length - 1];
             syncInputs();
             updateAll();
+            if (image) showImportedImage(image);
         }
     });
     setLocaleLabels();

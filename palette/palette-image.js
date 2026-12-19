@@ -184,7 +184,7 @@ const PaletteImage = (() => {
                     alert(localize('2色以上の画像を選んでください。', 'Choose an image with at least two colors.'));
                     return;
                 }
-                apply(palette);
+                apply(palette, image);
             } catch {
                 alert(localize('画像を読み込めませんでした。', 'Could not load the image.'));
             } finally {
