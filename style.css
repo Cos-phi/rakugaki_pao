@@ -156,6 +156,7 @@ button {
     width: 100%;
 }
 .color-brush-button {
+    color-scheme: only light;
     height: 42px;
     width: 42px;
     border: 1px solid #36364A;

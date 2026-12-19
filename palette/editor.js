@@ -8,7 +8,7 @@ function createPaletteEditor(host, { onApply, onCancel, embedded = false }) {
     const root = host.attachShadow({ mode: 'open' });
     root.innerHTML = `
     <link rel="stylesheet" href="${new URL('../style.css?v=28', paletteEditorURL)}">
-    <link rel="stylesheet" href="${new URL('editor.css', paletteEditorURL)}">
+    <link rel="stylesheet" href="${new URL('editor.css?v=4', paletteEditorURL)}">
     <div id="app">
         <div id="controls-top">
             <div class="top-left-buttons">
