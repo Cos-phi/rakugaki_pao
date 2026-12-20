@@ -73,7 +73,8 @@ function setupPaletteCamera({ root, localize, apply, camera, capture, extractCol
         colors = matchColors(extractColors(ctx.getImageData(0, 0, sample.width, sample.height).data));
         shot.disabled = colors.length < 2;
         if (shot.disabled) {
-            strip.textContent = localize('2色以上が映るようにしてください。', 'Include at least two colors.');
+            strip.textContent = localize('黒ペンや背景と区別できる色を2色以上映してください。',
+                'Include at least two colors distinct from the pen and background.');
             return;
         }
         if (strip.childElementCount !== colors.length) {

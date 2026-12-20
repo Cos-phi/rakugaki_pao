@@ -104,7 +104,7 @@ const PaletteImage = (() => {
         }
     }
 
-    function representativeColors(data, hexToOklab) {
+    function representativeColors(data, hexToOklab, acceptsColor) {
         const bins = new Map();
         for (let i = 0; i < data.length; i += 4) {
             if (data[i + 3] < 128) continue;
@@ -114,10 +114,12 @@ const PaletteImage = (() => {
             bin.count++;
             for (let c = 0; c < 3; c++) bin.sum[c] += data[i + c];
         }
-        const candidates = [...bins.values()].map(({ sum, count }) => {
+        const candidates = [];
+        for (const { sum, count } of bins.values()) {
             const rgb = sum.reduce((v, channel) => v * 256 + Math.round(channel / count), 0);
             const color = hex(rgb);
             const lab = hexToOklab(color);
+            if (!acceptsColor(lab)) continue;
             const [lightness, a, b] = lab;
             // 小面積の鮮やかな色も拾い、黒に近い影の優先度を下げる。
             // 重みには下限を設け、夜景や白黒写真でも色を選べるようにする。
@@ -125,8 +127,8 @@ const PaletteImage = (() => {
             const vividness = 1 + 2 * Math.min(1, chroma / 0.16);
             const brightness = 0.1 + 0.9 * Math.min(1, lightness / 0.45) ** 2;
             const weight = Math.cbrt(count) * vividness * brightness;
-            return { color, lab, weight, distance: Infinity };
-        });
+            candidates.push({ color, lab, weight, distance: Infinity });
+        }
         // 2色目以降は、選択済みの色と見分けやすい候補を優先する。
         const colors = [];
         while (candidates.length && colors.length < 8) {
@@ -142,21 +144,22 @@ const PaletteImage = (() => {
         return colors;
     }
 
-    function extract(image, hexToOklab) {
+    function extract(image, hexToOklab, acceptsColor) {
         const original = restore(image);
         if (original) return original;
-        const colors = flatColors(sample(image, false)) || representativeColors(sample(image, true), hexToOklab);
-        return { colors };
+        const flat = flatColors(sample(image, false))?.filter(color => acceptsColor(hexToOklab(color)));
+        if (flat && flat.length >= 2) return { colors: flat };
+        return { colors: representativeColors(sample(image, true), hexToOklab, acceptsColor) };
     }
 
-    function setup({ root, localize, hexToOklab, current, apply }) {
+    function setup({ root, localize, hexToOklab, getColorFilter, current, apply }) {
         const download = root.getElementById('downloadPalette');
         const open = root.getElementById('openPalette');
         const input = root.getElementById('paletteFile');
         const camera = root.getElementById('openCamera');
         const capture = root.getElementById('cameraFile');
         setupPaletteCamera({ root, localize, apply, camera, capture,
-            extractColors: data => representativeColors(data, hexToOklab), hexToOklab });
+            extractColors: data => representativeColors(data, hexToOklab, getColorFilter()), hexToOklab });
         download.title = localize('パレットをPNGで保存', 'Download palette as PNG');
         open.title = localize('画像から配色を読み込む', 'Import colors from an image');
         for (const button of [download, open]) button.setAttribute('aria-label', button.title);
@@ -179,9 +182,10 @@ const PaletteImage = (() => {
                 const image = new Image();
                 image.src = url;
                 await image.decode();
-                const palette = extract(image, hexToOklab);
+                const palette = extract(image, hexToOklab, getColorFilter());
                 if (palette.colors.length < 2) {
-                    alert(localize('2色以上の画像を選んでください。', 'Choose an image with at least two colors.'));
+                    alert(localize('黒ペンや背景と区別できる色が2色以上ある画像を選んでください。',
+                        'Choose an image with at least two colors distinct from the pen and background.'));
                     return;
                 }
                 apply(palette, image);

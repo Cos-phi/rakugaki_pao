@@ -211,7 +211,9 @@ function createPaletteEditor(host, { onApply, onCancel, embedded = false }) {
     }
 
     const paletteConfig = {
-        minBaseDistance: 0.20,
+        minPenDistance: 0.20,
+        // 標準背景 #F2EEE6 に対して淡い肌色 #FFF1E5、#FFEFE8 を許容する。
+        minBackgroundDistance: 0.018,
         minColorDistance: 0.15,
         distanceFloor: 0.08,
         relaxInterval: 100,
@@ -560,10 +562,17 @@ function createPaletteEditor(host, { onApply, onCancel, embedded = false }) {
         return null;
     }
 
+    function makeBaseColorFilter(pen, background) {
+        const penLab = hexToOklab(pen);
+        const backgroundLab = hexToOklab(background);
+        return lab => colorDistance(penLab, lab) >= paletteConfig.minPenDistance &&
+            colorDistance(backgroundLab, lab) >= paletteConfig.minBackgroundDistance;
+    }
+
     function tryGeneratePalette(count, pen, background, existing) {
         const config = paletteConfig;
         const pattern = palettePattern.value;
-        const bases = [pen, background].map(hexToOklab);
+        const acceptsColor = makeBaseColorFilter(pen, background);
         const chosen = existing.map(hex => ({ hex, lab: hexToOklab(hex) }));
         let baseHue = chosen.map(color => hueOf(color.lab)).find(hue => hue !== null);
         const newCount = Math.min(count, config.maxColors - existing.length);
@@ -584,7 +593,7 @@ function createPaletteEditor(host, { onApply, onCancel, embedded = false }) {
                 if (!hex) continue;
                 const lab = hexToOklab(hex);
                 if (!matchesPattern(pattern, lab, baseHue, partner?.lab)) continue;
-                if (bases.some(base => colorDistance(base, lab) < config.minBaseDistance)) continue;
+                if (!acceptsColor(lab)) continue;
 
                 // 1色目は比較対象がなく、最小距離は Infinity。
                 const distance = Math.min(...chosen.map(color => colorDistance(color.lab, lab)));
@@ -898,6 +907,7 @@ function createPaletteEditor(host, { onApply, onCancel, embedded = false }) {
     PaletteImage.setup({
         root,
         localize, hexToOklab,
+        getColorFilter: () => makeBaseColorFilter(blackPenColor, backgroundColor),
         current: () => ({ pen: blackPenColor, background: backgroundColor, colors: [...paletteColors, changeableColor] }),
         apply({ pen, background, colors }, image) {
             if (pen) blackPenColor = pen;
