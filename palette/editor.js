@@ -662,6 +662,7 @@ function createPaletteEditor(host, { onApply, onCancel, embedded = false }) {
             return;
         }
         const previous = displayedColors ?? [...paletteColors, changeableColor];
+        showingSourceImage = false;
         changeableColor = colors.pop();
         paletteColors = colors;
         updateAll(previous);
@@ -762,10 +763,6 @@ function createPaletteEditor(host, { onApply, onCancel, embedded = false }) {
         });
     }
 
-    function currentPaletteString() {
-        return `${blackPenColor},${backgroundColor}|${paletteColors.join(',')}|${changeableColor}`;
-    }
-
     let previousColorCount;
     // 出力更新
     function updateAll(previous = null) {
@@ -778,7 +775,7 @@ function createPaletteEditor(host, { onApply, onCancel, embedded = false }) {
         }
         previousColorCount = count;
         renderPaletteColors();
-        paletteStr = currentPaletteString();
+        paletteStr = `${blackPenColor},${backgroundColor}|${paletteColors.join(',')}|${changeableColor}`;
         updatePaletteUrlPreview();
         if (previous && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
             revealColors(previous);
@@ -809,6 +806,7 @@ function createPaletteEditor(host, { onApply, onCancel, embedded = false }) {
     }
 
     function setPalette(str) {
+        showingSourceImage = false;
         let [mainPart, palettePart, changeablePart] = str.split('|');
         let [bpc, bgc] = (mainPart || '').split(',');
         if(bpc) blackPenColor = bpc;
@@ -822,7 +820,8 @@ function createPaletteEditor(host, { onApply, onCancel, embedded = false }) {
     // --- Preview rendering ---
     const previewCanvas = root.getElementById('previewCanvas');
     const previewCtx = previewCanvas ? previewCanvas.getContext('2d') : null;
-    let importedPalette = null;
+    // 個別の色を編集しても、別の配色に切り替えるまでは元画像を残す。
+    let showingSourceImage = false;
 
     function showImportedImage(image) {
         // 抽出対象の全体が見えるよう、縦横比を保って中央に収める。
@@ -833,12 +832,11 @@ function createPaletteEditor(host, { onApply, onCancel, embedded = false }) {
         const w = sourceWidth * scale, h = sourceHeight * scale;
         previewCtx.clearRect(0, 0, width, height);
         previewCtx.drawImage(image, (width - w) / 2, (height - h) / 2, w, h);
-        importedPalette = paletteStr.toLowerCase();
     }
 
     host.addEventListener('paletteclose', () => {
-        if (!importedPalette) return;
-        importedPalette = null;
+        if (!showingSourceImage) return;
+        showingSourceImage = false;
         drawPreview();
     });
     const previewImagePaths = [
@@ -879,10 +877,7 @@ function createPaletteEditor(host, { onApply, onCancel, embedded = false }) {
     }
 
     function drawPreview(){
-        if (!previewCtx || !paletteColors) return;
-        // 色の入力中は保存用の paletteStr がまだ更新されていない。
-        if (importedPalette && currentPaletteString().toLowerCase() === importedPalette) return;
-        importedPalette = null;
+        if (showingSourceImage || !previewCtx || !paletteColors) return;
         // clear and fill background
         previewCtx.clearRect(0,0,previewCanvas.width,previewCanvas.height);
         previewCtx.fillStyle = backgroundColor;
@@ -910,13 +905,15 @@ function createPaletteEditor(host, { onApply, onCancel, embedded = false }) {
         getColorFilter: () => makeBaseColorFilter(blackPenColor, backgroundColor),
         current: () => ({ pen: blackPenColor, background: backgroundColor, colors: [...paletteColors, changeableColor] }),
         apply({ pen, background, colors }, image) {
+            // 保存パレットPNGはペン色・背景色も含むため、通常プレビューで復元する。
+            showingSourceImage = Boolean(image && !pen && !background);
             if (pen) blackPenColor = pen;
             if (background) backgroundColor = background;
             paletteColors = colors.slice(0, -1);
             changeableColor = colors[colors.length - 1];
             syncInputs();
             updateAll();
-            if (image) showImportedImage(image);
+            if (showingSourceImage) showImportedImage(image);
         }
     });
     setLocaleLabels();
