@@ -51,7 +51,7 @@ const PaletteImage = (() => {
             if (pen < 0) continue;
             const colors = boxes.map(([x, y]) => pixel(x + side / 2, y + side / 2));
             if (colors.includes(-1) || (pen === bg && colors.every(c => c === bg))) continue;
-            // 枠線と各マスの内側を確認。背景色と同じマスや重複色も残す。
+            // 枠線と各マスの内側を確認。配色の除外判定は復元後に行う。
             if (!boxes.every(([x, y], i) => [15, 55, 95].every(d =>
                 pixel(x, y + d) === pen && pixel(x + side, y + d) === pen &&
                 pixel(x + d, y) === pen && pixel(x + d, y + side) === pen &&
@@ -152,6 +152,16 @@ const PaletteImage = (() => {
         return { colors: representativeColors(sample(image, true), hexToOklab, acceptsColor) };
     }
 
+    function excludeBaseColors(palette, active) {
+        // 保存PNGでは、読み込み前の設定よりもPNGから復元したペン色・背景色を優先する。
+        const pen = (palette.pen ?? active.pen).toLowerCase();
+        const background = (palette.background ?? active.background).toLowerCase();
+        return palette.colors.filter(color => {
+            const value = color.toLowerCase();
+            return value !== pen && value !== background;
+        });
+    }
+
     function setup({ root, localize, hexToOklab, getColorFilter, current, apply }) {
         const download = root.getElementById('downloadPalette');
         const open = root.getElementById('openPalette');
@@ -183,6 +193,7 @@ const PaletteImage = (() => {
                 image.src = url;
                 await image.decode();
                 const palette = extract(image, hexToOklab, getColorFilter());
+                palette.colors = excludeBaseColors(palette, current());
                 if (palette.colors.length < 2) {
                     alert(localize('黒ペンや背景と区別できる色が2色以上ある画像を選んでください。',
                         'Choose an image with at least two colors distinct from the pen and background.'));
