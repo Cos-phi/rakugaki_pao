@@ -353,7 +353,6 @@
 
 
         // 変数の初期化
-        let outputFileName = 'rakugaki_pao.png';
         let isDrawing = false;
         const eyedropperPreview = document.getElementById('eyedropper-preview');
         const eyedropperDelay = 800;
@@ -961,7 +960,7 @@
                         combineCanvas();
                         return combinedCanvas;
                     },
-                    getElapsedTimeSec, formatDrawingStatusLabel, getDrawingStatusTextForFilename,
+                    getElapsedTimeSec, formatDrawingStatusLabel, makeDrawingFileStem,
                     currentTranslations, closeDialog, onError: disableTimelapse
                 });
                 timelapse.initialize();
@@ -1533,12 +1532,17 @@
             return new Blob([uInt8Array], { type: contentType });
         }
 
-        function setOutputFileName(){
-            const nowTime = new Date();
-            const timeString = nowTime.toLocaleString("ja-JP", {year: "numeric",month: "2-digit", day: "2-digit", hour:"2-digit", minute:"2-digit"}).replaceAll('/', '').replaceAll(':','').replaceAll(' ','-');
-            outputFileName = timeString + '_rakugaki_pao(' + getDrawingStatusTextForFilename() + ').png';
+        function makeDrawingFileStem(label = '') {
+            const timestamp = new Date().toLocaleString('ja-JP', {
+                year: 'numeric', month: '2-digit', day: '2-digit',
+                hour: '2-digit', minute: '2-digit'
+            }).replaceAll('/', '').replaceAll(':', '').replaceAll(' ', '-');
+            return `${timestamp}_rakugaki_pao${label}(${getDrawingStatusTextForFilename()})`;
         }
 
+        function makeImageFileName() {
+            return `${makeDrawingFileStem()}.png`;
+        }
 
         function copyImage() {
             combineCanvas();
@@ -1551,16 +1555,15 @@
 
         function saveImage() {
             combineCanvas();    
-            setOutputFileName();        
-            FileSave.saveCanvas(combinedCanvas, outputFileName);
+            FileSave.saveCanvas(combinedCanvas, makeImageFileName());
         }
 
         function shareImage() {
             combineCanvas();
-            setOutputFileName();           
+            const filename = makeImageFileName();
             const dataURL = combinedCanvas.toDataURL('image/png');
             const blob = dataURLToBlob(dataURL);
-            const imageFile = new File([blob], outputFileName, {type: "image/png",});
+            const imageFile = new File([blob], filename, {type: "image/png",});
             navigator.share({
                 url: shareUrl,
                 text: hashtag,
@@ -1811,13 +1814,13 @@
         async function postToDestinationServer() {
             savePostSetting();
             combineCanvas();
-            setOutputFileName();
+            const filename = makeImageFileName();
             activatePostingProgressBar();
             closeDialog();
             try {
                 await posting.post({
                     image: dataURLToBlob(combinedCanvas.toDataURL('image/png')),
-                    filename: outputFileName,
+                    filename,
                     text: postComment,
                     visibility: publishingLevel,
                     sensitive: isSensitive
@@ -1859,7 +1862,7 @@
         });
     </script>
     <script src="bgmgenerator.js?v=3"></script>
-    <script src="timelapse.js?v=9"></script>
+    <script src="timelapse.js?v=10"></script>
     <script>initializeTimelapse();</script>
     <script src="palette/palette-image.js?v=9"></script>
     <script src="palette/palette-camera.js?v=3"></script>

@@ -4,7 +4,7 @@ const createTimelapse = (() => {
     // 本体と共有するのは合成画像、描画情報、翻訳、共通ダイアログの操作のみ。
     function createTimelapse({
         getCanvas, getElapsedTimeSec, formatDrawingStatusLabel,
-        getDrawingStatusTextForFilename, currentTranslations, closeDialog, onError
+        makeDrawingFileStem, currentTranslations, closeDialog, onError
     }) {
         const timelapseDialogModal = document.getElementById('timelapse-dialog-modal');
         const closeTimelapseDialogButton = document.getElementById('close-timelapse-dialog-button');
@@ -267,10 +267,8 @@ const createTimelapse = (() => {
         }
 
         function makeTimelapseFileName(mimeType, suffix){
-            const nowTime = new Date();
-            const timeString = nowTime.toLocaleString('ja-JP', {year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).replaceAll('/','').replaceAll(':','').replaceAll(' ','-');
             const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
-            return `${timeString}_rakugaki_pao_timelapse(${getDrawingStatusTextForFilename()})${suffix}.${ext}`;
+            return `${makeDrawingFileStem('_timelapse')}${suffix}.${ext}`;
         }
 
         return { initialize, capture, clear, open, discard };
