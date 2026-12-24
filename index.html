@@ -6,7 +6,7 @@
     <link rel="icon" href="image/favicon.ico">
     <link rel="apple-touch-icon" sizes="180x180" href="image/apple-touch-icon.png">
     <title>rakugaki_pao</title>
-    <link rel="stylesheet" type="text/css" href="style.css?v=39"> <!--v=の値を変えることで、CSSのキャッシュを破棄して再読み込みしてもらいますわ-->
+    <link rel="stylesheet" type="text/css" href="style.css?v=43"> <!--v=の値を変えることで、CSSのキャッシュを破棄して再読み込みしてもらいますわ-->
 </head>
 <body>
     <div id="app">
@@ -188,7 +188,7 @@
     </div>
 
     <div id="palette-editor" hidden></div>
-    <script src="file-save.js?v=3"></script>
+    <script src="file-save.js?v=4"></script>
     <script src="posting.js?v=1"></script>
     <script>
 
@@ -432,6 +432,8 @@
                 bgmLabels: ["曲の性格", "調性", "雰囲気・リズム・調性・Seedをランダムに変更", "曲の雰囲気"],
                 exportTimelapseButtonLabelGenerating: "作成中...",
                 saveVideo: "動画を保存",
+                videoSaved: "保存済み ✓",
+                downloadAgain: "再ダウンロード",
                 messages: {
                     imageCopied: "画像をクリップボードにコピーしました",
                     hashtagCopied: "ハッシュタグをコピーしました",
@@ -479,6 +481,8 @@
                 bgmLabels: ["Character", "Key", "Randomize mood, rhythm, key and seed", "Mood"],
                 exportTimelapseButtonLabelGenerating: "Generating...",
                 saveVideo: "Save Video",
+                videoSaved: "Saved ✓",
+                downloadAgain: "Download Again",
                 messages: {
                     imageCopied: "Image copied to clipboard",
                     hashtagCopied: "Hashtag copied to clipboard",
@@ -1862,7 +1866,7 @@
         });
     </script>
     <script src="bgmgenerator.js?v=3"></script>
-    <script src="timelapse.js?v=10"></script>
+    <script src="timelapse.js?v=11"></script>
     <script>initializeTimelapse();</script>
     <script src="palette/palette-image.js?v=9"></script>
     <script src="palette/palette-camera.js?v=3"></script>

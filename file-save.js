@@ -34,7 +34,7 @@ const FileSave = (() => {
             if (!blob?.size) throw new Error('Empty file');
             if (!handle) {
                 downloadBlob(blob, filename);
-                return;
+                return 'downloadRequested';
             }
 
             const writable = await handle.createWritable();
@@ -42,6 +42,7 @@ const FileSave = (() => {
                 await writable.write(blob);
                 await writable.close();
                 lastSaveHandle = handle;
+                return 'saved';
             } catch (error) {
                 await writable.abort().catch(() => {});
                 throw error;

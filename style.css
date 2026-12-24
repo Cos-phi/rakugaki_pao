@@ -519,6 +519,22 @@ input[type="checkbox"] {
     pointer-events: none;
     opacity: 0.8;
 }
+#timelapse-export-button[data-save-state] {
+    --save-dark-green: #168457;
+    background-color: #49E49E;
+    color: #fff;
+}
+#timelapse-export-button[data-save-state="saved"] {
+    background-color: var(--save-dark-green);
+}
+@media (prefers-reduced-motion: no-preference) {
+    #timelapse-export-button[data-save-state="ready"] {
+        animation: timelapse-ready 1.8s ease-in-out infinite;
+    }
+    @keyframes timelapse-ready {
+        50% { background-color: var(--save-dark-green); }
+    }
+}
 #timelapse-preview-container {
     display: flex;
     align-items: center;

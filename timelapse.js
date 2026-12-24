@@ -197,11 +197,14 @@ const createTimelapse = (() => {
             for (const control of controls) control.disabled = busy;
             bgmToggle.disabled = busy || fixedFps;
             timelapseProgressLine.style.visibility = busy ? 'visible' : 'hidden';
-            timelapseExportButton.disabled = busy || !timelapseFrameCount;
+            timelapseExportButton.disabled = busy || !!result?.saving || !timelapseFrameCount;
             timelapseExportButton.textContent = busy ? currentTranslations.exportTimelapseButtonLabelGenerating
+                : result?.status === 'saved' ? currentTranslations.videoSaved
+                : result?.status === 'downloadRequested' ? currentTranslations.downloadAgain
                 : result ? currentTranslations.saveVideo : currentTranslations.exportTimelapseButtonLabel;
             timelapseExportButton.title = result ? currentTranslations.saveVideo : currentTranslations.exportTimelapseButton;
-            timelapseExportButton.style.backgroundColor = result ? '#49E49E' : '';
+            if (result) timelapseExportButton.dataset.saveState = result.status;
+            else delete timelapseExportButton.dataset.saveState;
         }
 
         function discard() {
@@ -212,10 +215,19 @@ const createTimelapse = (() => {
         }
 
         async function exportTimelapseVideoDialog(){
-            if (recording) return;
+            if (recording || result?.saving) return;
             if (result) {
                 // 閉じるか設定を変えるまでは同じ動画を再保存できるようにする。
-                FileSave.saveBlob(result.blob, result.filename);
+                const videoResult = result;
+                videoResult.saving = true;
+                updateControls();
+                try {
+                    const status = await FileSave.saveBlob(videoResult.blob, videoResult.filename);
+                    if (status && videoResult.status !== 'saved') videoResult.status = status;
+                } finally {
+                    videoResult.saving = false;
+                    if (result === videoResult) updateControls();
+                }
                 return;
             }
             if (bgmEnabled && !seed.reportValidity()) return;
@@ -251,7 +263,7 @@ const createTimelapse = (() => {
                 signal.throwIfAborted();
                 if (!blob.size) throw new Error('Empty recording');
                 const suffix = settings ? `_${settings.mood}-${settings.character}-${settings.key}-${duration}s-${settings.seed}` : '';
-                result = { blob, filename: makeTimelapseFileName(blob.type, suffix) };
+                result = { blob, filename: makeTimelapseFileName(blob.type, suffix), status: 'ready' };
             } catch (e) {
                 if (!signal.aborted) {
                     console.error(e);
