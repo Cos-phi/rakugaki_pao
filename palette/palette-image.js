@@ -174,10 +174,7 @@ const PaletteImage = (() => {
         open.title = localize('画像から配色を読み込む', 'Import colors from an image');
         for (const button of [download, open]) button.setAttribute('aria-label', button.title);
         download.addEventListener('click', () => {
-            const link = document.createElement('a');
-            link.download = 'rakugaki_pao-palette.png';
-            link.href = render(current()).toDataURL('image/png');
-            link.click();
+            FileSave.saveCanvas(render(current()), 'rakugaki_pao-palette.png');
         });
         open.addEventListener('click', () => input.click());
         input.addEventListener('change', importFile);

@@ -214,8 +214,8 @@ const createTimelapse = (() => {
         async function exportTimelapseVideoDialog(){
             if (recording) return;
             if (result) {
-                downloadBlob(result.blob, result.filename);
-                closeDialog();
+                // 閉じるか設定を変えるまでは同じ動画を再保存できるようにする。
+                FileSave.saveBlob(result.blob, result.filename);
                 return;
             }
             if (bgmEnabled && !seed.reportValidity()) return;
@@ -271,14 +271,6 @@ const createTimelapse = (() => {
             const timeString = nowTime.toLocaleString('ja-JP', {year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).replaceAll('/','').replaceAll(':','').replaceAll(' ','-');
             const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
             return `${timeString}_rakugaki_pao_timelapse(${getDrawingStatusTextForFilename()})${suffix}.${ext}`;
-        }
-
-        function downloadBlob(blob, filename){
-            const link = document.createElement('a');
-            link.href = URL.createObjectURL(blob);
-            link.download = filename;
-            link.click();
-            setTimeout(() => URL.revokeObjectURL(link.href), 2000);
         }
 
         return { initialize, capture, clear, open, discard };
