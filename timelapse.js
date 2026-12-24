@@ -187,7 +187,7 @@ const createTimelapse = (() => {
             timelapseEstimatedDurationLabel.textContent = `30 fps (${ratio})`;
         }
 
-        function updateControls() {
+        function updateControls(preparing = false) {
             const busy = !!recording;
             const fixedFps = timelapseFpsSelect.value === '30fps';
             if (fixedFps) bgmEnabled = false;
@@ -198,7 +198,8 @@ const createTimelapse = (() => {
             bgmToggle.disabled = busy || fixedFps;
             timelapseProgressLine.style.visibility = busy ? 'visible' : 'hidden';
             timelapseExportButton.disabled = busy || !!result?.saving || !timelapseFrameCount;
-            timelapseExportButton.textContent = busy ? currentTranslations.exportTimelapseButtonLabelGenerating
+            timelapseExportButton.textContent = preparing ? currentTranslations.exportTimelapseButtonLabelPreparing
+                : busy ? currentTranslations.exportTimelapseButtonLabelGenerating
                 : result?.status === 'saved' ? currentTranslations.videoSaved
                 : result?.status === 'downloadRequested' ? currentTranslations.downloadAgain
                 : result ? currentTranslations.saveVideo : currentTranslations.exportTimelapseButtonLabel;
@@ -238,7 +239,8 @@ const createTimelapse = (() => {
             const job = recording = new AbortController();
             const { signal } = job;
             timelapseProgressBar.value = 0;
-            updateControls();
+            let preparing = !!settings;
+            updateControls(preparing);
             let audio;
             try {
                 // Unlock playback during the button gesture, before IndexedDB or synthesis.
@@ -258,7 +260,14 @@ const createTimelapse = (() => {
                 const music = settings ? await renderTimelapseBgm(settings, timeline) : null;
                 signal.throwIfAborted();
                 const blob = await video.exportVideo(exportFrames, getCanvas(), frames.length,
-                    progress => { timelapseProgressBar.value = progress; },
+                    progress => {
+                        if (signal.aborted) return;
+                        if (preparing) {
+                            preparing = false;
+                            updateControls();
+                        }
+                        timelapseProgressBar.value = progress;
+                    },
                     timelapsePreviewCanvas, timeline, audio, music, signal);
                 signal.throwIfAborted();
                 if (!blob.size) throw new Error('Empty recording');
